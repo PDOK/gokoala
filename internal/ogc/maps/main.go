@@ -29,12 +29,18 @@ func NewMaps(e *engine.Engine) *Maps {
 		image:                 newImageMaps(e),
 	}
 
-	e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/map", m.Maps())
-	e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles", m.Styles())
-	e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/map", m.Maps())
-	e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/legend", m.Legend())
+	if e.Config.OgcAPI.Maps.Dataset != nil {
+		e.Router.Get("/map", m.DatasetMaps())
+		e.Router.Get("/styles/{styleId}/map", m.DatasetMaps())
+	}
 
-	renderStyles(e, m.configuredCollections)
+	if len(e.Config.OgcAPI.Maps.Collections) > 0 {
+		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/map", m.Maps())
+		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles", m.Styles())
+		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/map", m.Maps())
+		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/legend", m.Legend())
+		renderStyles(e, m.configuredCollections)
+	}
 
 	return m
 }

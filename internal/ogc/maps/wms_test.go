@@ -31,6 +31,12 @@ var mapsConfig = &config.OgcAPIMaps{
 		Bbox:       []string{"10000", "300000", "280000", "620000"},
 		MMPerPixel: "0.28",
 	},
+	Dataset: &config.MapsDataset{
+		Layers: []config.MapLayer{
+			{ID: "layer1", Name: "First Layer", Styles: []config.MapStyle{{ID: "default", StyleName: "default"}}},
+			{ID: "layer2", Name: "Second Layer", Styles: []config.MapStyle{{ID: "default", StyleName: "default"}}},
+		},
+	},
 	Collections: []config.MapsCollection{
 		{
 			ID:   "collection1",
@@ -50,7 +56,7 @@ var mapsConfig = &config.OgcAPIMaps{
 }
 
 func TestBuildGetMapRequest(t *testing.T) {
-	baselineMapRequest := MapRequest{
+	baselineCollectionMapRequest := MapRequest{
 		mapType:    CollectionMap,
 		collection: "collection1",
 		style:      "default",
@@ -97,6 +103,23 @@ func TestBuildGetMapRequest(t *testing.T) {
 			wantParams: url.Values{"STYLES": {""}},
 		},
 		{
+			name: "dataset map with style",
+			change: func(request *MapRequest) {
+				request.mapType = DatasetMap
+				request.collection = ""
+			},
+			wantParams: url.Values{"LAYERS": {"First Layer,Second Layer"}, "STYLES": {"default,default"}},
+		},
+		{
+			name: "dataset map uses WMS default styles",
+			change: func(request *MapRequest) {
+				request.mapType = DatasetMap
+				request.collection = ""
+				request.style = ""
+			},
+			wantParams: url.Values{"LAYERS": {"First Layer,Second Layer"}, "STYLES": {","}},
+		},
+		{
 			name:       "transparency false",
 			change:     func(request *MapRequest) { request.transparent = false },
 			wantParams: url.Values{"TRANSPARENT": {"false"}},
@@ -119,11 +142,18 @@ func TestBuildGetMapRequest(t *testing.T) {
 			},
 		},
 		{
-			name: "dataset map is not supported",
+			name: "invalid map type",
 			change: func(request *MapRequest) {
-				request.mapType = DatasetMap
+				request.mapType = "invalid"
 			},
-			wantError: "dataset maps are not supported",
+			wantError: `invalid map type "invalid"`,
+		},
+		{
+			name: "unknown collection",
+			change: func(request *MapRequest) {
+				request.collection = "unknown"
+			},
+			wantError: `collection "unknown" not found in Maps configuration`,
 		},
 		{
 			name: "Utrecht EPSG4326 bbox transformed to RD",
@@ -170,7 +200,7 @@ func TestBuildGetMapRequest(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			request := baselineMapRequest
+			request := baselineCollectionMapRequest
 			if tt.change != nil {
 				tt.change(&request)
 			}

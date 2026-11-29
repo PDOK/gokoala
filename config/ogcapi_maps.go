@@ -163,7 +163,15 @@ func (cm MapsCollection) Merge(other GeoSpatialCollection) GeoSpatialCollection 
 }
 
 func (cm MapsCollection) GetStyle(styleID string) *MapStyle {
-	for _, layer := range cm.Layers {
+	return getMapStyle(cm.Layers, styleID)
+}
+
+func (d MapsDataset) GetStyle(styleID string) *MapStyle {
+	return getMapStyle(d.Layers, styleID)
+}
+
+func getMapStyle(layers []MapLayer, styleID string) *MapStyle {
+	for _, layer := range layers {
 		for _, style := range layer.Styles {
 			if style.ID == styleID {
 				return &style
@@ -400,14 +408,13 @@ func ambiguousStyleIDs(collection MapsCollection, seen map[string]string) []stri
 }
 
 func validateMapDefaults(dm DefaultMap) error {
-    bboxScope := "default map bbox"
-    return errors.Join(
-        validateMMPerPixel(dm.MMPerPixel),
-        validateMapCRS(dm.CRS),
-        validateBbox(dm.Bbox, bboxScope),
-    )
+	bboxScope := "default map bbox"
+	return errors.Join(
+		validateMMPerPixel(dm.MMPerPixel),
+		validateMapCRS(dm.CRS),
+		validateBbox(dm.Bbox, bboxScope),
+	)
 }
-
 
 func validateBbox(bbox []string, scope string) error {
 	if len(bbox) != 4 {
