@@ -157,6 +157,34 @@
           "description": {
             "type": "string"
           },
+          {{ if and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset }}
+          "extent": {
+            "type": "object",
+            "properties": {
+              "spatial": {
+                "type": "object",
+                "properties": {
+                  "bbox": {
+                    "type": "array",
+                    "items": {"type": "array", "items": {"type": "number"}}
+                  },
+                  "crs": {"type": "string"}
+                }
+              },
+              "temporal": {
+                "type": "object",
+                "properties": {
+                  "interval": {
+                    "type": "array",
+                    "items": {"type": "array", "items": {"type": "string"}}
+                  },
+                  "trs": {"type": "string"}
+                }
+              }
+            }
+          },
+          "crs": {"type": "array", "items": {"type": "string"}},
+          {{ end }}
           "links": {
             "type": "array",
             "items": {

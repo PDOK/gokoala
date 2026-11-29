@@ -176,6 +176,51 @@ func Test_newOpenAPI(t *testing.T) {
 			},
 		},
 		{
+			name: "Test render OpenAPI spec with dataset Maps only",
+			args: args{
+				config: &gokoalaconfig.Config{
+					Version: "2.3.0", Title: "Test API", Abstract: "Test API description",
+					BaseURL: gokoalaconfig.URL{URL: &url.URL{Scheme: "https", Host: "api.example"}},
+					OgcAPI: gokoalaconfig.OgcAPI{Maps: &gokoalaconfig.OgcAPIMaps{
+						MaxWidth: 4000, MaxHeight: 4000,
+						DefaultMap: gokoalaconfig.DefaultMap{CRS: "EPSG:28992", Width: 800, Height: 600},
+						Dataset:    &gokoalaconfig.MapsDataset{},
+					}},
+				},
+			},
+			expectedStringsInOpenAPISpec: []string{
+				`"/map":`,
+				`"/styles/{styleId}/map":`,
+				"dataset.getMap",
+				"dataset.style.getMap",
+			},
+		},
+		{
+			name: "Test render OpenAPI spec with dataset and collection Maps",
+			args: args{
+				config: &gokoalaconfig.Config{
+					Version: "2.3.0", Title: "Test API", Abstract: "Test API description",
+					BaseURL: gokoalaconfig.URL{URL: &url.URL{Scheme: "https", Host: "api.example"}},
+					OgcAPI: gokoalaconfig.OgcAPI{
+						Styles: &gokoalaconfig.OgcAPIStyles{},
+						Maps: &gokoalaconfig.OgcAPIMaps{
+							MaxWidth: 4000, MaxHeight: 4000,
+							DefaultMap:  gokoalaconfig.DefaultMap{CRS: "EPSG:28992", Width: 800, Height: 600},
+							Dataset:     &gokoalaconfig.MapsDataset{},
+							Collections: []gokoalaconfig.MapsCollection{{ID: "map1"}},
+						},
+					},
+				},
+			},
+			expectedStringsInOpenAPISpec: []string{
+				`"/map":`,
+				`"/styles/{styleId}/map":`,
+				`"/collections/map1/map":`,
+				"dataset.getMap",
+				"dataset.style.getMap",
+			},
+		},
+		{
 			name: "Test render OpenAPI spec with OGC Tiles and extra spec provided through CLI for overwrite",
 			args: args{
 				config: &gokoalaconfig.Config{
@@ -352,6 +397,7 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 			SupportedSrs: []gokoalaconfig.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 		}},
 	}
+
 	tests := []struct {
 		name      string
 		ogcAPI    gokoalaconfig.OgcAPI

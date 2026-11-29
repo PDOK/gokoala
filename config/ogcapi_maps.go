@@ -183,17 +183,25 @@ func getMapStyle(layers []MapLayer, styleID string) *MapStyle {
 }
 
 func (cm MapsCollection) GetStyles() []MapStyle {
-	if len(cm.Layers) == 0 {
+	return getMapStyles(cm.Layers)
+}
+
+func (d MapsDataset) GetStyles() []MapStyle {
+	return getMapStyles(d.Layers)
+}
+
+func getMapStyles(layers []MapLayer) []MapStyle {
+	if len(layers) == 0 {
 		return nil
 	}
 
 	var result []MapStyle
-	for _, style := range cm.Layers[0].Styles {
+	for _, style := range layers[0].Styles {
 		if slices.ContainsFunc(result, func(s MapStyle) bool { return s.ID == style.ID }) {
 			continue
 		}
 		sharedByAll := true
-		for _, layer := range cm.Layers[1:] {
+		for _, layer := range layers[1:] {
 			if !slices.ContainsFunc(layer.Styles, func(s MapStyle) bool { return s.ID == style.ID }) {
 				sharedByAll = false
 				break

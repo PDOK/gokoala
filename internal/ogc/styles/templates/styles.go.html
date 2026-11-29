@@ -50,6 +50,13 @@
                 {{ end }}
                 {{ end }}
                 {{ if .Params.HasMaps }}
+                {{ if .Config.OgcAPI.Maps.Dataset }}
+                {{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles }}
+                <option data-kind="map"
+                        data-url="styles/{{ $style.ID }}/map?f=png"
+                        data-format="PNG/JPEG">{{ $style.Title }}</option>
+                {{ end }}
+                {{ end }}
                 {{ range $coll := .Config.OgcAPI.Maps.Collections }}
                 {{ range $style := $coll.GetStyles }}
                 <option data-kind="map"
@@ -78,7 +85,7 @@
             </td>
             <td class="w-auto px-2" id="style-format"></td>
           </tr>
-          <tr>
+          <tr id="metadata-row">
             <td class="w-auto text-nowrap fw-bold">
               Metadata
             </td>
@@ -119,15 +126,19 @@
     document.addEventListener('input', function (event) {
       // only operate on styles dropdown
       if (event.target.id !== 'styles') return;
-      // update table fields
-      const selected = event.target.selectedOptions[0].dataset;
+      const option = event.target.selectedOptions[0];
+      if (!option) return;
+      const selected = option.dataset;
       const urlHref = document.getElementById('href-url');
       const metadataHref = document.getElementById('href-metadata');
       const legendRow = document.getElementById('legend-row');
       urlHref.textContent = '{{ $baseUrl }}/' + selected.url;
       urlHref.setAttribute('href', selected.url);
       document.getElementById('style-format').textContent = selected.format;
-      metadataHref.setAttribute('href', selected.metadata);
+      document.getElementById('metadata-row').hidden = !selected.metadata;
+      if (selected.metadata) {
+        metadataHref.setAttribute('href', selected.metadata);
+      }
       if (legendRow) {
         if (selected.legend) {
           const legendHref = document.getElementById('href-legend');

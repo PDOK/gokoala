@@ -293,10 +293,18 @@
                         <td class="small"><a href="http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/crs" target="_blank">http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/crs</a></td>
                         <td class="small text-nowrap">{{ i18n "Standard" }}</td>
                     </tr>
+                    {{ if .Config.OgcAPI.Maps.Dataset }}
+                    <tr>
+                        <td class="small"><a href="http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/dataset-map" target="_blank">http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/dataset-map</a></td>
+                        <td class="small text-nowrap">{{ i18n "Standard" }}</td>
+                    </tr>
+                    {{ end }}
+                    {{ if .Config.OgcAPI.Maps.Collections }}
                     <tr>
                         <td class="small"><a href="http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/collection-map" target="_blank">http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/collection-map</a></td>
                         <td class="small text-nowrap">{{ i18n "Standard" }}</td>
                     </tr>
+                    {{ end }}
                     <tr>
                         <td class="small"><a href="http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/png" target="_blank">http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/png</a></td>
                         <td class="small text-nowrap">{{ i18n "Standard" }}</td>

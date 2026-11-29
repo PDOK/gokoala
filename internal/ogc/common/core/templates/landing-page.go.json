@@ -10,6 +10,23 @@
   {{- end -}}
   ],
   {{- end }}
+  {{ if and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset }}
+  {{ $dataset := .Config.OgcAPI.Maps.Dataset }}
+  "extent": {
+    "spatial": {
+      "bbox": [{{ mustToRawJson $dataset.Extent.BboxAsFloat64s }}],
+      "crs": "{{ if $dataset.Extent.Srs }}http://www.opengis.net/def/crs/EPSG/0/{{ trimPrefix "EPSG:" $dataset.Extent.Srs }}{{ else }}http://www.opengis.net/def/crs/OGC/1.3/CRS84{{ end }}"
+    }{{ if $dataset.Extent.Interval }},
+    "temporal": {
+      "interval": [[{{ range $i, $value := $dataset.Extent.Interval }}{{ if $i }},{{ end }}{{ mustToRawJson $value }}{{ end }}]],
+      "trs": "http://www.opengis.net/def/uom/ISO-8601/0/Gregorian"
+    }{{ end }}
+  },
+  "crs": [
+    "http://www.opengis.net/def/crs/OGC/1.3/CRS84"
+    {{ range $dataset.SupportedSrs }},"http://www.opengis.net/def/crs/EPSG/0/{{ trimPrefix "EPSG:" .Srs }}"{{ end }}
+  ],
+  {{ end }}
   "links": [
     {
       "rel": "self",
@@ -65,6 +82,21 @@
       "type": "application/json",
       "title": "The set of styles shared via this API",
       "href": "{{ .Config.BaseURL }}/styles"
+    }
+    {{ end }}
+    {{ if and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset }}
+    ,
+    {
+      "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
+      "type": "image/png",
+      "title": "Dataset map as PNG",
+      "href": "{{ .Config.BaseURL }}/map?f=png"
+    },
+    {
+      "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
+      "type": "image/jpeg",
+      "title": "Dataset map as JPEG",
+      "href": "{{ .Config.BaseURL }}/map?f=jpeg"
     }
     {{ end }}
     {{ if and .Config.OgcAPI.Tiles .Config.OgcAPI.Tiles.DatasetTiles }}
