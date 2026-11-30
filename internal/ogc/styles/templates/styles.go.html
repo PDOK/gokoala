@@ -103,7 +103,9 @@
               {{ i18n "Legend" }}
             </td>
             <td class="w-auto px-2">
-              <a id="href-legend" href="#"></a>
+              <a id="href-legend" href="#">
+                <img id="legend-image" class="img-fluid" alt="{{ i18n "Legend" }}">
+              </a>
             </td>
           </tr>
           {{ end }}
@@ -143,8 +145,8 @@
       if (legendRow) {
         if (selected.legend) {
           const legendHref = document.getElementById('href-legend');
-          legendHref.textContent = '{{ $baseUrl }}/' + selected.legend;
           legendHref.setAttribute('href', selected.legend);
+          document.getElementById('legend-image').setAttribute('src', selected.legend);
         }
         legendRow.hidden = !selected.legend;
       }

@@ -324,6 +324,7 @@ func TestStyles_HTML(t *testing.T) {
 		name         string
 		withTiles    bool
 		withMaps     bool
+		withDataset  bool
 		mapsNoStyles bool
 		extraStyles  []config.Style
 		wantOptions  []string // substrings, one per expected <option>, in order
@@ -347,7 +348,7 @@ func TestStyles_HTML(t *testing.T) {
 				`data-kind="map" data-url="collections/gemeenten/styles/geannoteerd/map" data-legend="collections/gemeenten/styles/geannoteerd/legend" data-metadata="collections/gemeenten/styles" data-format="Styled Layer Descriptor">Met labels`,
 				`data-kind="map" data-url="collections/province/styles/standaard/map" data-legend="collections/province/styles/standaard/legend" data-metadata="collections/province/styles" data-format="Styled Layer Descriptor">Standaard`,
 			},
-			contains:    []string{`id="legend-row"`},
+			contains:    []string{`id="legend-row"`, `id="legend-image" class="img-fluid" alt="Legenda"`},
 			notContains: []string{`data-kind="mapbox"`, "data-viewer", `id="styles-viewer"`, "<app-vectortile-view"},
 		},
 		{
@@ -383,6 +384,14 @@ func TestStyles_HTML(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newTestStylesEngine(t, tt.withTiles, tt.withMaps, tt.mapsNoStyles)
+			if tt.withDataset {
+				e.Config.OgcAPI.Maps.Dataset = &config.MapsDataset{
+					Styles: []config.DatasetMapStyle{{ID: "dataset-style", LegendPath: "resources/legend.svg"}},
+					Layers: []config.MapLayer{{ID: "layer", Name: "layer", Styles: []config.MapStyle{
+						{ID: "dataset-style", Title: "Dataset style", StyleName: "default"},
+					}}},
+				}
+			}
 			if tt.withTiles {
 				e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles, tt.extraStyles...)
 				e.Config.OgcAPI.Styles.StylesDir = "internal/ogc/styles/testdata/resources"
