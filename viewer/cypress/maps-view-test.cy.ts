@@ -90,6 +90,6 @@ describe('map backgrounds', () => {
       }
     )
     cy.wait('@map')
-    cy.get('[role="status"]').should('contain.text', 'BRT background map is unavailable')
+    cy.get('[role="status"]').should('not.exist')
   })
 })

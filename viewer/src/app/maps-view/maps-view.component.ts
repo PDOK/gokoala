@@ -8,7 +8,6 @@ import {
   OnChanges,
   OnDestroy,
   inject,
-  signal,
 } from '@angular/core'
 import { NGXLogger } from 'ngx-logger'
 import { Map as OLMap, View } from 'ol'
@@ -45,8 +44,6 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() format: MapFormat = 'png'
   @Input() backgroundMap: BackgroundMap = 'OSM'
   @Input({ transform: booleanAttribute }) transparent = true
-  backgroundNotice = signal('')
-
   map = new OLMap({
     controls: defaultControls(),
   })
@@ -78,7 +75,6 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
       return
     }
     this.map.getLayers().clear()
-    this.backgroundNotice.set('')
     const projection = this.getMapProjection(this.crs)
     if (!projection) {
       this.logger.error(`CRS ${this.crs} is not supported by the map viewer.`)
@@ -113,20 +109,10 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   private loadBackground(projection: Projection) {
     if (this.backgroundMap === 'BRT' && !equivalent(projection, getRijksdriehoek().projection)) {
-      const message = `The BRT background map is unavailable in CRS ${this.crs}.`
-      this.logger.warn(message)
-      this.backgroundNotice.set(message)
+      this.logger.warn(`The BRT background map is unavailable in CRS ${this.crs}.`)
       return
     }
     const layer = this.backgroundMap === 'BRT' ? brtLayer(getRijksdriehoek()) : osmLayer()
-    layer.getSource()!.on('tileloaderror', () => {
-      if (this.backgroundNotice() || !this.map.getLayers().getArray().includes(layer)) {
-        return
-      }
-      const message = `The ${this.backgroundMap} background map could not be loaded.`
-      this.logger.error(message)
-      this.backgroundNotice.set(message)
-    })
     this.map.addLayer(layer)
   }
 
