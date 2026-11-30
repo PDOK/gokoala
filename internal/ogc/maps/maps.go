@@ -104,11 +104,6 @@ func (m *Maps) serveMap(w http.ResponseWriter, r *http.Request, collection confi
 	format := m.engine.CN.NegotiateFormatWithDefault(r, engine.FormatPNG)
 	switch format {
 	case engine.FormatHTML:
-		// TODO Implement HTML rendering for dataset maps
-		if request.mapType == DatasetMap {
-			handleFormatNotSupported(w, format)
-			return
-		}
 		m.html.maps(w, r, format, collection, request)
 	case engine.FormatJPEG, engine.FormatPNG:
 		request.format = format

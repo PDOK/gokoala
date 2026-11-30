@@ -45,10 +45,10 @@
 					{"$ref": "#/components/parameters/scale-denominator"},
 					{"$ref": "#/components/parameters/mm-per-pixel"},
 					{"$ref": "#/components/parameters/transparent-map"},
-					{"$ref": "#/components/parameters/f-dataset-map"}
+					{"$ref": "#/components/parameters/f-map"}
 				],
 				"responses": {
-					"200": {"$ref": "#/components/responses/DatasetMap"},
+					"200": {"$ref": "#/components/responses/Map"},
 					"413": {"$ref": "#/components/responses/MapTooLarge"},
 					{{block "problems" $ }}{{end}}
 				}
@@ -71,10 +71,10 @@
 					{"$ref": "#/components/parameters/mm-per-pixel"},
 					{"$ref": "#/components/parameters/transparent-map"},
 					{"$ref": "#/components/parameters/styleId-collection"},
-					{"$ref": "#/components/parameters/f-dataset-map"}
+					{"$ref": "#/components/parameters/f-map"}
 				],
 				"responses": {
-					"200": {"$ref": "#/components/responses/DatasetMap"},
+					"200": {"$ref": "#/components/responses/Map"},
 					"413": {"$ref": "#/components/responses/MapTooLarge"},
 					{{block "problems" $ }}{{end}}
 				}
@@ -319,16 +319,6 @@
 				"style": "form",
 				"explode": false
 			},
-			{{/* TODO Advertise dataset HTML when its viewer is implemented. */}}
-			"f-dataset-map": {
-				"name": "f",
-				"in": "query",
-				"description": "The format of the dataset map response. Accepted values are 'png' or 'jpeg'.",
-				"required": false,
-				"schema": {"type": "string", "enum": ["png", "jpeg"]},
-				"style": "form",
-				"explode": false
-			},
 			"f-styles": {
 				"name": "f",
 				"in": "query",
@@ -393,24 +383,6 @@
 					"text/html": {
 						"schema": {"type": "string"}
 					}
-				}
-			},
-			"DatasetMap": {
-				"description": "A dataset map image returned as a response.",
-				"headers": {
-					"Content-Crs": {
-						"description": "CRS used to render the map.",
-						"schema": {"type": "string"}
-					},
-					"Content-Bbox": {
-						"description": "Bounding box of the map in the response CRS.",
-						"schema": {"type": "string"}
-					},
-					{{block "headers" . }}{{end}}
-				},
-				"content": {
-					"image/png": {"schema": {"type": "string", "format": "binary"}},
-					"image/jpeg": {"schema": {"type": "string", "format": "binary"}}
 				}
 			},
 			"Map": {

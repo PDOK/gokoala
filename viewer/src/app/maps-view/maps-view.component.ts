@@ -25,6 +25,7 @@ export type MapFormat = 'png' | 'jpeg'
 
 const EPSG_PREFIX = 'EPSG:'
 const EPSG_URI_PREFIX = 'http://www.opengis.net/def/crs/EPSG/0/'
+const CRS84_URI = 'http://www.opengis.net/def/crs/OGC/1.3/CRS84'
 const RD_NEW_SRID = '28992'
 
 @Component({
@@ -76,14 +77,14 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
       this.logger.error('No map-url was provided')
       return
     }
+    this.map.getLayers().clear()
+    this.backgroundNotice.set('')
     const projection = this.getMapProjection(this.crs)
     if (!projection) {
-      this.logger.error(`CRS ${this.crs} is not supported`)
+      this.logger.error(`CRS ${this.crs} is not supported by the map viewer.`)
       return
     }
 
-    this.map.getLayers().clear()
-    this.backgroundNotice.set('')
     this.loadBackground(projection)
     this.map.addLayer(
       new ImageLayer({
@@ -102,9 +103,11 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
       enableRotation: false,
     })
     this.map.setView(view)
-    const extent = this.parseBbox(this.bbox) ?? projection.getExtent()
-    if (extent) {
-      view.fit(extent, { size: this.map.getSize() })
+    const bbox = this.parseBbox(this.bbox)
+    const extent = bbox && projection.getAxisOrientation().startsWith('ne') ? [bbox[1], bbox[0], bbox[3], bbox[2]] : bbox
+    const initialExtent = extent ?? projection.getExtent()
+    if (initialExtent) {
+      view.fit(initialExtent, { size: this.map.getSize() })
     }
   }
 
@@ -128,6 +131,9 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   private getMapProjection(crs: string): Projection | undefined {
+    if (crs === CRS84_URI) {
+      return getProjection(CRS84_URI) ?? undefined
+    }
     const srid = crs.startsWith(EPSG_URI_PREFIX) ? crs.substring(EPSG_URI_PREFIX.length) : crs.replace(EPSG_PREFIX, '')
     const uri = EPSG_URI_PREFIX + srid
     // register shared projection definitions (RD, ETRS89), normally only done by MapProjection

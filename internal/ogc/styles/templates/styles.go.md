@@ -29,7 +29,7 @@
 ### {{ $style.Title }}
 
 - **Style:** {{ $style.ID }}
-- **Map:** [PNG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=png), [JPEG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=jpeg)
+- **Map:** [PNG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=png), [JPEG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=jpeg), [HTML]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=html)
 
 {{ end -}}
 {{ end -}}

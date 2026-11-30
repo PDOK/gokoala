@@ -37,6 +37,7 @@ type htmlMaps struct {
 }
 
 type mapsPage struct {
+	Dataset      bool
 	CollectionID string
 	StyleID      string
 	Title        string
@@ -61,8 +62,21 @@ func newHTMLMaps(e *engine.Engine) *htmlMaps {
 func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, collection config.MapsCollection,
 	request MapRequest) {
 
-	style := collection.GetStyle(request.style)
-	breadcrumbs, pageContent := hm.toViewerPage(collection, style, request.resolved.crs, request.resolved.bbox)
+	var breadcrumbs []engine.Breadcrumb
+	var pageContent *mapsPage
+	if request.mapType == DatasetMap {
+		breadcrumbs = []engine.Breadcrumb{{Name: "Maps", Path: "map"}}
+		pageContent = &mapsPage{
+			Dataset: true,
+			StyleID: request.style,
+			Title:   hm.engine.Config.Title,
+			CRS:     string(request.resolved.crs),
+			Bbox:    hm.getBbox(collection, request.resolved.bbox),
+		}
+	} else {
+		style := collection.GetStyle(request.style)
+		breadcrumbs, pageContent = hm.toViewerPage(collection, style, request.resolved.crs, request.resolved.bbox)
+	}
 	pageContent.Transparent = request.transparent
 
 	hm.engine.RenderAndServe(w, r,

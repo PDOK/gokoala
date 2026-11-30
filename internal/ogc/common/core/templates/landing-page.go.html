@@ -169,9 +169,14 @@
     {{ if and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset }}
     <div class="col-md-4 col-sm-12">
         <div class="card h-100">
-            <h2 class="card-header h5">{{ i18n "Maps" }}</h2>
+            <h2 class="card-header h5">
+                <a href="map?f=html" aria-label="{{ i18n "To" }} {{ i18n "Maps" }}">{{ i18n "Maps" }}</a>
+            </h2>
             <div class="card-body">
-                <a href="map?f=png">PNG</a> | <a href="map?f=jpeg">JPEG</a>
+                <p>
+                    {{ i18n "DatasetMapsText" }} {{ i18n "WithStylesHTML" }}
+                </p>
+                <small class="text-body-secondary">{{ i18n "ViewInViewer" }} <a href="map?f=html" aria-label="{{ i18n "To" }} {{ i18n "Maps" }} {{ i18n "Viewer" }}">{{ i18n "Viewer" }}</a></small>
             </div>
         </div>
     </div>

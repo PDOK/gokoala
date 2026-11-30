@@ -97,6 +97,12 @@
       "type": "image/jpeg",
       "title": "Dataset map as JPEG",
       "href": "{{ .Config.BaseURL }}/map?f=jpeg"
+    },
+    {
+      "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
+      "type": "text/html",
+      "title": "Dataset map as HTML",
+      "href": "{{ .Config.BaseURL }}/map?f=html"
     }
     {{ end }}
     {{ if and .Config.OgcAPI.Tiles .Config.OgcAPI.Tiles.DatasetTiles }}

@@ -53,8 +53,8 @@
                 {{ if .Config.OgcAPI.Maps.Dataset }}
                 {{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles }}
                 <option data-kind="map"
-                        data-url="styles/{{ $style.ID }}/map?f=png"
-                        data-format="PNG/JPEG">{{ $style.Title }}</option>
+                        data-url="styles/{{ $style.ID }}/map?f=html"
+                        data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
                 {{ end }}
                 {{ end }}
                 {{ range $coll := .Config.OgcAPI.Maps.Collections }}
@@ -63,7 +63,7 @@
                         data-url="collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map"
                         data-legend="collections/{{ $coll.ID }}/styles/{{ $style.ID }}/legend"
                         data-metadata="collections/{{ $coll.ID }}/styles"
-                        data-format="PNG/JPEG">{{ $style.Title }}</option>
+                        data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
                 {{ end }}
                 {{ end }}
                 {{ end }}

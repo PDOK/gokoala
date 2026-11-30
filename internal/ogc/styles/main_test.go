@@ -344,8 +344,8 @@ func TestStyles_HTML(t *testing.T) {
 			name:     "maps only",
 			withMaps: true,
 			wantOptions: []string{
-				`data-kind="map" data-url="collections/gemeenten/styles/geannoteerd/map" data-legend="collections/gemeenten/styles/geannoteerd/legend" data-metadata="collections/gemeenten/styles" data-format="PNG/JPEG">Met labels`,
-				`data-kind="map" data-url="collections/province/styles/standaard/map" data-legend="collections/province/styles/standaard/legend" data-metadata="collections/province/styles" data-format="PNG/JPEG">Standaard`,
+				`data-kind="map" data-url="collections/gemeenten/styles/geannoteerd/map" data-legend="collections/gemeenten/styles/geannoteerd/legend" data-metadata="collections/gemeenten/styles" data-format="Styled Layer Descriptor">Met labels`,
+				`data-kind="map" data-url="collections/province/styles/standaard/map" data-legend="collections/province/styles/standaard/legend" data-metadata="collections/province/styles" data-format="Styled Layer Descriptor">Standaard`,
 			},
 			contains:    []string{`id="legend-row"`},
 			notContains: []string{`data-kind="mapbox"`, "data-viewer", `id="styles-viewer"`, "<app-vectortile-view"},

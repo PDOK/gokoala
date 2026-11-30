@@ -32,7 +32,7 @@
 - [{{ i18n "Collections" }}]({{ .Config.BaseURL }}/collections): features/tiles/etc available in this API.
 {{- end }}
 {{ if and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset -}}
-- Dataset map: [PNG]({{ .Config.BaseURL }}/map?f=png), [JPEG]({{ .Config.BaseURL }}/map?f=jpeg).
+- Dataset map: [PNG]({{ .Config.BaseURL }}/map?f=png), [JPEG]({{ .Config.BaseURL }}/map?f=jpeg), [HTML]({{ .Config.BaseURL }}/map?f=html).
 {{- end }}
 {{ if and .Config.OgcAPI.Tiles .Config.OgcAPI.Tiles.DatasetTiles -}}
 - [{{ i18n "Tiles" }}]({{ .Config.BaseURL }}/tiles): OGC API Tiles supported by this API.
