@@ -191,6 +191,7 @@ func Test_newOpenAPI(t *testing.T) {
 			expectedStringsInOpenAPISpec: []string{
 				`"/map":`,
 				`"/styles/{styleId}/map":`,
+				`"/styles/{styleId}/legend":`,
 				"dataset.getMap",
 				"dataset.style.getMap",
 			},

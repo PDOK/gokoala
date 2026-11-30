@@ -17,7 +17,8 @@ const RD_NEW_PROJ4_DEF =
 export function initProj4WithTilesDefaults(logger: NGXLogger) {
   const crsMap: CrsMap = {
     '28992': RD_NEW_PROJ4_DEF,
-    '3035': '+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +axis=neu +no_defs +type=crs',
+    '3035':
+      '+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +axis=neu +no_defs +type=crs',
     '4258': `GEOGCRS["ETRS89",
     ENSEMBLE["European Terrestrial Reference System 1989 ensemble",
         MEMBER["European Terrestrial Reference Frame 1989"],

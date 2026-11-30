@@ -72,6 +72,11 @@ func NewStyles(e *engine.Engine) *Styles {
 		setupTilesStyles(e, styles, data)
 	}
 
+	hasDatasetMap := e.Config.OgcAPI.Maps != nil && e.Config.OgcAPI.Maps.Dataset != nil
+	if hasTiles || hasDatasetMap {
+		e.Router.Get(stylesPath+"/{style}/legend", styles.Legend())
+	}
+
 	e.RenderTemplatesWithParams(stylesPath,
 		data,
 		stylesBreadcrumbs,
@@ -106,7 +111,6 @@ func setupTilesStyles(e *engine.Engine, styles *Styles, data *stylesTemplateData
 
 	e.Router.Get(stylesPath+"/{style}", styles.Style())
 	e.Router.Get(stylesPath+"/{style}/metadata", styles.Metadata())
-	e.Router.Get(stylesPath+"/{style}/legend", styles.Legend())
 
 	if res := e.Config.Resources; res != nil && res.Directory != nil && *res.Directory != "" {
 		styles.localResourcesHandler = http.FileServer(http.Dir(*res.Directory))
@@ -166,37 +170,60 @@ func (s *Styles) Metadata() http.HandlerFunc {
 
 func (s *Styles) Legend() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, styleID := parseStyleParam(r)
-
-		// search matching legend when configured
-		var legend string
-		for _, supportedStyle := range s.engine.Config.OgcAPI.Styles.SupportedStyles {
-			if supportedStyle.ID == styleID && supportedStyle.Legend != nil {
-				legend = *supportedStyle.Legend
-				break
-			}
-		}
-		if s.engine.Config.Resources == nil {
-			engine.RenderProblem(engine.ProblemNotFound, w, "no legends configured")
+		style := chi.URLParam(r, "style")
+		if s.isMapsDatasetLegend(style) {
+			s.handleMapsDatasetLegend(w, r, style)
 			return
 		}
-		if legend == "" {
-			engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
-			return
-		}
+		s.handleTilesStyleLegend(w, r, style)
+	}
+}
 
-		// rewrite legend url to configured legend resource (png file).
-		switch {
-		case s.localResourcesHandler != nil:
-			r.URL.Path = legend
-			s.localResourcesHandler.ServeHTTP(w, r)
-		case s.engine.Config.Resources.URL != nil:
-			legendURL, _ := url.JoinPath(s.engine.Config.Resources.URL.String(), legend)
-			target, _ := url.ParseRequestURI(legendURL)
-			s.engine.ReverseProxy(w, r, target, false, "")
-		default:
-			engine.RenderProblem(engine.ProblemServerError, w, "legend not properly configured")
+func (s *Styles) isMapsDatasetLegend(style string) bool {
+	maps := s.engine.Config.OgcAPI.Maps
+	return maps != nil && maps.Dataset != nil && maps.Dataset.GetDatasetStyle(style) != nil
+}
+
+func (s *Styles) handleMapsDatasetLegend(w http.ResponseWriter, r *http.Request, style string) {
+	mapStyle := s.engine.Config.OgcAPI.Maps.Dataset.GetDatasetStyle(style)
+	http.ServeFile(w, r, mapStyle.LegendPath)
+}
+
+func (s *Styles) handleTilesStyleLegend(w http.ResponseWriter, r *http.Request, style string) {
+	if s.engine.Config.OgcAPI.Styles == nil || s.engine.Config.OgcAPI.Tiles == nil {
+		engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+style)
+		return
+	}
+	_, styleID := parseStyleParam(r)
+
+	// search matching legend when configured
+	var legend string
+	for _, supportedStyle := range s.engine.Config.OgcAPI.Styles.SupportedStyles {
+		if supportedStyle.ID == styleID && supportedStyle.Legend != nil {
+			legend = *supportedStyle.Legend
+			break
 		}
+	}
+	if s.engine.Config.Resources == nil {
+		engine.RenderProblem(engine.ProblemNotFound, w, "no legends configured")
+		return
+	}
+	if legend == "" {
+		engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
+		return
+	}
+
+	// rewrite legend url to configured legend resource (png file).
+	switch {
+	case s.localResourcesHandler != nil:
+		r.URL.Path = legend
+		s.localResourcesHandler.ServeHTTP(w, r)
+	case s.engine.Config.Resources.URL != nil:
+		legendURL, _ := url.JoinPath(s.engine.Config.Resources.URL.String(), legend)
+		target, _ := url.ParseRequestURI(legendURL)
+		s.engine.ReverseProxy(w, r, target, false, "")
+	default:
+		engine.RenderProblem(engine.ProblemServerError, w, "legend not properly configured")
 	}
 }
 

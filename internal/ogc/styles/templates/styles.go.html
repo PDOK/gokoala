@@ -54,6 +54,7 @@
                 {{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles }}
                 <option data-kind="map"
                         data-url="styles/{{ $style.ID }}/map?f=html"
+                        data-legend="styles/{{ $style.ID }}/legend"
                         data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
                 {{ end }}
                 {{ end }}
