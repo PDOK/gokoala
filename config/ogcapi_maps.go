@@ -184,11 +184,11 @@ func (cm MapsCollection) GetStyle(styleID string) *MapStyle {
 	return getMapStyle(cm.Layers, styleID)
 }
 
-func (d MapsDataset) GetStyle(styleID string) *MapStyle {
+func (d *MapsDataset) GetStyle(styleID string) *MapStyle {
 	return getMapStyle(d.Layers, styleID)
 }
 
-func (d MapsDataset) GetDatasetStyle(styleID string) *DatasetMapStyle {
+func (d *MapsDataset) GetDatasetStyle(styleID string) *DatasetMapStyle {
 	for i := range d.Styles {
 		if d.Styles[i].ID == styleID {
 			return &d.Styles[i]
@@ -213,7 +213,7 @@ func (cm MapsCollection) GetStyles() []MapStyle {
 	return getMapStyles(cm.Layers)
 }
 
-func (d MapsDataset) GetStyles() []MapStyle {
+func (d *MapsDataset) GetStyles() []MapStyle {
 	return getMapStyles(d.Layers)
 }
 

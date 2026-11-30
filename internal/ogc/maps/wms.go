@@ -29,8 +29,8 @@ func buildGetMapRequest(mapRequest *MapRequest, mapsConfig *config.OgcAPIMaps) (
 			}
 		}
 		if collection == nil {
-		    return nil, fmt.Errorf(
-			    "collection %q not found in Maps configuration", mapRequest.collection)
+			return nil, fmt.Errorf(
+				"collection %q not found in Maps configuration", mapRequest.collection)
 		}
 		layers = collection.Layers
 	default:

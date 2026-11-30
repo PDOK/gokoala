@@ -68,7 +68,7 @@ type Extent struct {
 	Interval []string `yaml:"interval,omitempty" json:"interval,omitempty" validate:"omitempty,len=2"`
 }
 
-func (e Extent) BboxAsFloat64s() ([]float64, error) {
+func (e *Extent) BboxAsFloat64s() ([]float64, error) {
 	bbox := make([]float64, 0, len(e.Bbox))
 	for _, coordinate := range e.Bbox {
 		value, err := strconv.ParseFloat(coordinate, 64)
