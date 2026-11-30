@@ -56,22 +56,6 @@ ogcApi:
         - srs: EPSG:4326
       # Layers are drawn in this order
       layers:
-        - id: landgebied
-          name: Landgebied
-          title: Landgebied
-          styles:
-            - id: default
-              title: Bestuurlijke gebieden
-              styleName: Landgebied
-              legendPath: ./examples/resources/Landgebied.png
-        - id: provinciegebied
-          name: Provinciegebied
-          title: Provinciegebied
-          styles:
-            - id: default
-              title: Bestuurlijke gebieden
-              styleName: Provinciegebied
-              legendPath: ./examples/resources/Provinciegebied.png
         - id: gemeentegebied
           name: Gemeentegebied
           title: Gemeentegebied
@@ -80,6 +64,22 @@ ogcApi:
               title: Bestuurlijke gebieden
               styleName: Gemeentegebied
               legendPath: ./examples/resources/Gemeentegebied.png
+        - id: provinciegebied
+          name: Provinciegebied
+          title: Provinciegebied
+          styles:
+            - id: default
+              title: Bestuurlijke gebieden
+              styleName: Provinciegebied
+              legendPath: ./examples/resources/Provinciegebied.png
+        - id: landgebied
+          name: Landgebied
+          title: Landgebied
+          styles:
+            - id: default
+              title: Bestuurlijke gebieden
+              styleName: Landgebied
+              legendPath: ./examples/resources/Landgebied.png
     collections:
       - id: gemeentegebied
         metadata:
