@@ -103,9 +103,7 @@
               {{ i18n "Legend" }}
             </td>
             <td class="w-auto px-2">
-              <a id="href-legend" href="#">
-                <img id="legend-image" class="img-fluid" alt="{{ i18n "Legend" }}">
-              </a>
+              <a id="href-legend" href="#" aria-label="{{ i18n "Legend" }}"></a>
             </td>
           </tr>
           {{ end }}
@@ -146,7 +144,12 @@
         if (selected.legend) {
           const legendHref = document.getElementById('href-legend');
           legendHref.setAttribute('href', selected.legend);
-          document.getElementById('legend-image').setAttribute('src', selected.legend);
+          const legendImage = document.createElement('img');
+          legendImage.id = 'legend-image';
+          legendImage.className = 'img-fluid';
+          legendImage.alt = legendHref.getAttribute('aria-label');
+          legendImage.setAttribute('src', selected.legend);
+          legendHref.replaceChildren(legendImage);
         }
         legendRow.hidden = !selected.legend;
       }

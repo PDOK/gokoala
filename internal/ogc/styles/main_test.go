@@ -348,7 +348,7 @@ func TestStyles_HTML(t *testing.T) {
 				`data-kind="map" data-url="collections/gemeenten/styles/geannoteerd/map" data-legend="collections/gemeenten/styles/geannoteerd/legend" data-metadata="collections/gemeenten/styles" data-format="Styled Layer Descriptor">Met labels`,
 				`data-kind="map" data-url="collections/province/styles/standaard/map" data-legend="collections/province/styles/standaard/legend" data-metadata="collections/province/styles" data-format="Styled Layer Descriptor">Standaard`,
 			},
-			contains:    []string{`id="legend-row"`, `id="legend-image" class="img-fluid" alt="Legenda"`},
+			contains:    []string{`id="legend-row"`, `id="href-legend" href="#" aria-label="Legenda"`},
 			notContains: []string{`data-kind="mapbox"`, "data-viewer", `id="styles-viewer"`, "<app-vectortile-view"},
 		},
 		{
