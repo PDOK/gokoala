@@ -369,13 +369,13 @@ func Test_newOpenAPI(t *testing.T) {
 					schema := openAPI.spec.Components.Parameters[name].Value.Schema.Value
 					require.NotNil(t, schema.Min)
 					require.NotNil(t, schema.Max)
-					require.Equal(t, bounds[0], *schema.Min)
-					require.Equal(t, bounds[1], *schema.Max)
+					require.InDelta(t, bounds[0], *schema.Min, 1e-9)
+					require.InDelta(t, bounds[1], *schema.Max, 1e-9)
 					require.False(t, schema.ExclusiveMin.IsSet())
 				}
 				value, err := maps.DefaultMap.MMPerPixelValue()
 				require.NoError(t, err)
-				require.Equal(t, value, openAPI.spec.Components.Parameters["mm-per-pixel"].Value.Schema.Value.Default)
+				require.InDelta(t, value, openAPI.spec.Components.Parameters["mm-per-pixel"].Value.Schema.Value.Default, 1e-9)
 				for _, item := range openAPI.spec.Paths.Map() {
 					if item.Get == nil || !strings.HasSuffix(item.Get.OperationID, ".getMap") {
 						continue

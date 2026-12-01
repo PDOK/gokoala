@@ -130,7 +130,7 @@ type MapParameterLimits struct {
 	MaxMMPerPixel       float64
 }
 
-func (o MapsLimits) ParameterLimits() (MapParameterLimits, error) {
+func (o *MapsLimits) ParameterLimits() (MapParameterLimits, error) {
 	var limits MapParameterLimits
 	for _, field := range []struct {
 		name  string
@@ -157,7 +157,7 @@ func (o MapsLimits) ParameterLimits() (MapParameterLimits, error) {
 	return limits, nil
 }
 
-func (o MapsLimits) MaxPixels() int64 {
+func (o *MapsLimits) MaxPixels() int64 {
 	return int64(o.MaxWidth) * int64(o.MaxHeight)
 }
 
@@ -193,7 +193,7 @@ type DefaultMap struct {
 	MMPerPixel string `yaml:"mmPerPixel,omitempty" json:"mmPerPixel,omitempty" validate:"numeric"`
 }
 
-func (dm DefaultMap) MMPerPixelValue() (float64, error) {
+func (dm *DefaultMap) MMPerPixelValue() (float64, error) {
 	if err := validateMMPerPixel(dm.MMPerPixel); err != nil {
 		return 0, err
 	}

@@ -556,7 +556,6 @@ func TestMapParameterLimitsHTTP(t *testing.T) {
 	}
 }
 
-
 func TestCenterWMSRequest(t *testing.T) {
 	for _, mapPath := range []string{
 		"/collections/" + testCollection + "/map",
