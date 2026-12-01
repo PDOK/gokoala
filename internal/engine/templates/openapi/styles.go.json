@@ -123,14 +123,16 @@
           {{block "problems" . }}{{end}}
         }
       }
-    },
-    "/styles/{styleId}/legend": {
+    }
+    {{ end }}
+    {{ if or .Config.OgcAPI.Styles (and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset) }}
+    ,"/styles/{styleId}/legend": {
       "get": {
         "tags": [
           "Styles"
         ],
         "summary": "fetch the legend of the style",
-        "description": "Fetches the legend for a style as a PNG image (when available). The legend describes the symbols, colors and texts used in the style.",
+        "description": "Fetches the legend for a style when available. The legend describes the symbols, colors and texts used in the style.",
         "operationId": "getStyleLegend",
         "parameters": [
           {
@@ -147,6 +149,14 @@
                   "format": "binary"
                 }
               }
+              {{ if and .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Dataset }},
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+              {{ end }}
             },
             "headers" : {
               {{block "headers" . }}{{end}}

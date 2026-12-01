@@ -24,6 +24,16 @@
 {{ end -}}
 {{ end -}}
 {{ if .Params.HasMaps -}}
+{{ if .Config.OgcAPI.Maps.Dataset -}}
+{{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles -}}
+### {{ $style.Title }}
+
+- **Style:** {{ $style.ID }}
+- **Map:** [PNG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=png), [JPEG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=jpeg), [HTML]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=html)
+- **{{ i18n "Legend" }}:** [{{ i18n "Legend" }}]({{ $baseUrl }}/styles/{{ $style.ID }}/legend)
+
+{{ end -}}
+{{ end -}}
 {{ range $coll := .Config.OgcAPI.Maps.Collections -}}
 {{ range $style := $coll.GetStyles -}}
 ### {{ $style.Title }}

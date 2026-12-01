@@ -15,6 +15,13 @@ func TestMapsHTML(t *testing.T) {
 	router := newTestRouter(t, newMockWMS(t).URL, func(c *config.OgcAPIMaps) {
 		c.Collections[0].Bbox = []string{"20000", "310000", "270000", "610000"}
 		c.Basemap = "BRT"
+		c.Dataset = &config.MapsDataset{
+			SupportedSrs: testSupportedSrs,
+			Layers: []config.MapLayer{{Name: "dataset-layer", Styles: []config.MapStyle{
+				{ID: "dataset-style", Title: "Dataset style", StyleName: "default"},
+			}}},
+		}
+
 	})
 
 	tests := []struct {
@@ -25,6 +32,22 @@ func TestMapsHTML(t *testing.T) {
 		wantCRS         string
 		wantTransparent bool
 	}{
+		{
+			name:            "dataset map",
+			path:            "/map?f=html",
+			wantMapURL:      `map-url="https://api.foobar.example/+map"`,
+			wantBbox:        "10000,300000,280000,620000",
+			wantCRS:         rd28992URI,
+			wantTransparent: true,
+		},
+		{
+			name:            "dataset map with style and requested bbox",
+			path:            "/styles/dataset-style/map?f=html&bbox=150000,400000,160000,410000&bbox-crs=" + rd28992URI,
+			wantMapURL:      `map-url="https://api.foobar.example/+styles/dataset-style/map"`,
+			wantBbox:        "150000,400000,160000,410000",
+			wantCRS:         rd28992URI,
+			wantTransparent: true,
+		},
 		{
 			name:            "opaque map with style",
 			path:            "/collections/" + testCollection + "/styles/" + testStyle + "/map?f=html&transparent=FALSE",

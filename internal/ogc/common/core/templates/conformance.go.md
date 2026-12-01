@@ -105,7 +105,12 @@
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/scaling      | {{ i18n "Standard" }} |
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/display-resolution | {{ i18n "Standard" }} |
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/crs          | {{ i18n "Standard" }} |
+{{ if .Config.OgcAPI.Maps.Dataset -}}
+| http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/dataset-map    | {{ i18n "Standard" }} |
+{{ end -}}
+{{ if .Config.OgcAPI.Maps.Collections -}}
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/collection-map | {{ i18n "Standard" }} |
+{{ end -}}
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/png          | {{ i18n "Standard" }} |
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/jpeg         | {{ i18n "Standard" }} |
 | http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/html         | {{ i18n "Standard" }} |

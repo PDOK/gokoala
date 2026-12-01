@@ -87,7 +87,12 @@
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/scaling"
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/display-resolution"
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/crs"
+    {{ if .Config.OgcAPI.Maps.Dataset }}
+    ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/dataset-map"
+    {{ end }}
+    {{ if .Config.OgcAPI.Maps.Collections }}
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/collection-map"
+    {{ end }}
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/png"
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/jpeg"
     ,"http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/html"

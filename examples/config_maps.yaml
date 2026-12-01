@@ -37,6 +37,49 @@ ogcApi:
       width: 800
       height: 600
       bbox: ["-90000", "300000", "390000", "660000"]
+    dataset:
+      styles:
+        - id: default
+          legendPath: ./examples/resources/BestuurlijkeGebieden.png
+      extent:
+        # If omitted, srs defaults to CRS84.
+        srs: EPSG:4326
+        bbox: ["50.2129", "2.52713", "55.7212", "7.37403"]
+      supportedSrs:
+        - srs: EPSG:28992
+        - srs: EPSG:25831
+        - srs: EPSG:25832
+        - srs: EPSG:3034
+        - srs: EPSG:3035
+        - srs: EPSG:3857
+        - srs: EPSG:4258
+        - srs: EPSG:4326
+      # Layers are drawn in this order
+      layers:
+        - id: gemeentegebied
+          name: Gemeentegebied
+          title: Gemeentegebied
+          styles:
+            - id: default
+              title: Bestuurlijke gebieden
+              styleName: Gemeentegebied
+              legendPath: ./examples/resources/Gemeentegebied.png
+        - id: provinciegebied
+          name: Provinciegebied
+          title: Provinciegebied
+          styles:
+            - id: default
+              title: Bestuurlijke gebieden
+              styleName: Provinciegebied
+              legendPath: ./examples/resources/Provinciegebied.png
+        - id: landgebied
+          name: Landgebied
+          title: Landgebied
+          styles:
+            - id: default
+              title: Bestuurlijke gebieden
+              styleName: Landgebied
+              legendPath: ./examples/resources/Landgebied.png
     collections:
       - id: gemeentegebied
         metadata:

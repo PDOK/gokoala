@@ -116,7 +116,7 @@ func TestValidateMapLegendPaths(t *testing.T) {
 				}},
 			}}
 
-			err := validateMapLegendPaths(collections)
+			err := validateMapLegendPaths(&OgcAPIMaps{Collections: collections})
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {

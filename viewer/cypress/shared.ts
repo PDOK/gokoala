@@ -93,17 +93,19 @@ export function mountMapsComponent(acrs: string, amapUrl: string, abbox: string,
   cy.intercept('GET', '*grijs*', { fixture: 'backgroundstub.png', headers: { 'cache-control': 'no-store' } }).as('BRTbackground')
   cy.intercept('GET', `${amapUrl}*`, { fixture: 'backgroundstub.png', headers: { 'cache-control': 'no-store' } }).as('map')
 
-  return cy.mount(MapsViewComponent, {
-    imports: [
-      LoggerModule.forRoot({
-        level: NgxLoggerLevel.DEBUG,
-      }),
-    ],
-    componentProperties: { mapUrl: amapUrl, crs: acrs, bbox: abbox, transparent, backgroundMap },
-  }).then(response => {
-    response.component.map.once('loadend', cy.stub().as('MapLoaded'))
-    return response
-  })
+  return cy
+    .mount(MapsViewComponent, {
+      imports: [
+        LoggerModule.forRoot({
+          level: NgxLoggerLevel.DEBUG,
+        }),
+      ],
+      componentProperties: { mapUrl: amapUrl, crs: acrs, bbox: abbox, transparent, backgroundMap },
+    })
+    .then(response => {
+      response.component.map.once('loadend', cy.stub().as('MapLoaded'))
+      return response
+    })
 }
 
 export function idle() {

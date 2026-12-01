@@ -270,6 +270,7 @@ func validate(config *Config) error {
 	}
 	if config.OgcAPI.Maps != nil {
 		errs = append(errs, validateMapBackend(config.OgcAPI.Maps.Backend))
+		errs = append(errs, validateMapDataset(config))
 		errs = append(errs, validateMapCollections(config.OgcAPI.Maps.Collections, config.OgcAPI.Maps.DefaultMap.CRS))
 		errs = append(errs, validateMapDefaults(config.OgcAPI.Maps.DefaultMap))
 		errs = append(errs, validateMapLimits(config.OgcAPI.Maps))
@@ -302,7 +303,7 @@ func validateLocalPaths(config *Config) error {
 		return errors.New("stylesDir should be an existing directory: " + config.OgcAPI.Styles.StylesDir)
 	}
 	if maps := config.OgcAPI.Maps; maps != nil {
-		return validateMapLegendPaths(maps.Collections)
+		return validateMapLegendPaths(maps)
 	}
 
 	return nil

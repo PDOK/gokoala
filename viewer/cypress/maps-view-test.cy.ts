@@ -20,9 +20,9 @@ const tests: ProjectionTest[] = [
     testName: 'ETRS89 LAEA projection (EPSG code)',
     collection: 'baz',
     uri: ETRS89_LAEA_URI,
-    bbox: '3800000,3000000,4100000,3400000',
+    bbox: '3000000,3800000,3400000,4100000',
   },
-  { code: ETRS89_URI, testName: 'ETRS89 geographic projection (OGC URI)', collection: 'qux', uri: ETRS89_URI, bbox: '3,50,8,54' },
+  { code: ETRS89_URI, testName: 'ETRS89 geographic projection (OGC URI)', collection: 'qux', uri: ETRS89_URI, bbox: '50,3,54,8' },
 ]
 
 tests.forEach(i => {
@@ -83,13 +83,13 @@ describe('map backgrounds', () => {
   }
 
   it('keeps the map when BRT does not support the output CRS', () => {
-    mountMapsComponent(ETRS89_LAEA_URI, 'https://test/collections/foo/map', '3800000,3000000,4100000,3400000', true, 'BRT').then(
+    mountMapsComponent(ETRS89_LAEA_URI, 'https://test/collections/foo/map', '3000000,3800000,3400000,4100000', true, 'BRT').then(
       ({ component }) => {
         expect(component.map.getLayers().getLength()).to.equal(1)
         expect(component.map.getView().getProjection().getCode()).to.equal(ETRS89_LAEA_URI)
       }
     )
     cy.wait('@map')
-    cy.get('[role="status"]').should('contain.text', 'BRT background map is unavailable')
+    cy.get('[role="status"]').should('not.exist')
   })
 })

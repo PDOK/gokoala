@@ -52,6 +52,10 @@ Styles: Styles
 StylesText: Betreft één of meerdere officiële styles van/door de aanbieder gespecificeerd. Styles worden beschikbaar gesteld in het Mapbox formaat.
 Maps: Maps
 MapsTextHTML: Deze collectie wordt beschikbaar gesteld als kaart, door de server gerenderd als afbeelding.
+DatasetMapsText: Deze dataset wordt beschikbaar gesteld als kaart in één of meerdere projecties.
+DatasetMapViewerText: Deze kaart wordt beschikbaar gesteld als afbeelding, door de server gerenderd.
+ViewInViewer: Bekijk in
+Viewer: viewer
 TileMatrixSets: Tile Matrix Sets
 TileMatrixSetsDatasetText: |-
   Beschrijving van de Tile Matrix Sets die via deze API worden ontsloten. Merk op dat alle zoomniveaus

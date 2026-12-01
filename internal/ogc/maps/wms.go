@@ -15,26 +15,29 @@ const wmsCRSNamespace = "CRS"
 // Build a WMS GetMap request from the given MapRequest.
 func buildGetMapRequest(mapRequest *MapRequest, mapsConfig *config.OgcAPIMaps) (*wms130.GetMapRequest, error) {
 
-	if mapRequest.mapType == DatasetMap {
-		return nil, errors.New("dataset maps are not supported")
-	}
-
-	// Find the current collection
-	var collection *config.MapsCollection
-	for i := range mapsConfig.Collections {
-		if mapsConfig.Collections[i].ID == mapRequest.collection {
-			collection = &mapsConfig.Collections[i]
-			break
+	var layers []config.MapLayer
+	switch mapRequest.mapType {
+	case DatasetMap:
+		layers = mapsConfig.Dataset.Layers
+	case CollectionMap:
+		// Find the current collection
+		var collection *config.MapsCollection
+		for i := range mapsConfig.Collections {
+			if mapsConfig.Collections[i].ID == mapRequest.collection {
+				collection = &mapsConfig.Collections[i]
+				break
+			}
 		}
-	}
-	if collection == nil {
-		return nil, fmt.Errorf(
-			"collection %q not found in Maps configuration",
-			mapRequest.collection,
-		)
+		if collection == nil {
+			return nil, fmt.Errorf(
+				"collection %q not found in Maps configuration", mapRequest.collection)
+		}
+		layers = collection.Layers
+	default:
+		return nil, fmt.Errorf("invalid map type %q", mapRequest.mapType)
 	}
 
-	styledLayerDescriptor, err := getStyledLayerDescriptor(mapRequest, collection)
+	styledLayerDescriptor, err := getStyledLayerDescriptor(mapRequest, layers)
 	if err != nil {
 		return nil, err
 	}
@@ -77,9 +80,9 @@ func toMapResolution(mmPerPixel float64) (float64, error) {
 	return mapResolution, nil
 }
 
-func getStyledLayerDescriptor(mapRequest *MapRequest, collection *config.MapsCollection) (*wms130.StyledLayerDescriptor, error) {
-	namedLayers := make([]wms130.NamedLayer, 0, len(collection.Layers))
-	for _, layer := range collection.Layers {
+func getStyledLayerDescriptor(mapRequest *MapRequest, layers []config.MapLayer) (*wms130.StyledLayerDescriptor, error) {
+	namedLayers := make([]wms130.NamedLayer, 0, len(layers))
+	for _, layer := range layers {
 		namedLayer := wms130.NamedLayer{Name: layer.Name}
 
 		if mapRequest.style != "" {
@@ -92,12 +95,11 @@ func getStyledLayerDescriptor(mapRequest *MapRequest, collection *config.MapsCol
 				}
 			}
 			if !foundStyle {
-				return nil, fmt.Errorf(
-					"style %q not found for layer %q in collection %q",
-					mapRequest.style,
-					layer.Name,
-					mapRequest.collection,
-				)
+				err := fmt.Errorf("style %q not found for layer %q", mapRequest.style, layer.Name)
+				if mapRequest.mapType == CollectionMap {
+					err = fmt.Errorf("style %q not found for layer %q in collection %q", mapRequest.style, layer.Name, mapRequest.collection)
+				}
+				return nil, err
 			}
 		}
 

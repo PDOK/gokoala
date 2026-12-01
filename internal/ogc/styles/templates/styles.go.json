@@ -66,6 +66,41 @@
     {{ end }}
     {{ end }}
     {{ if .Params.HasMaps }}
+    {{ if .Config.OgcAPI.Maps.Dataset }}
+    {{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles }}
+    {{ if $hasStyle }},{{ end }}{{ $hasStyle = true }}
+    {
+      "id": {{ mustToRawJson $style.ID }},
+      "title": {{ mustToRawJson $style.Title }},
+      "links": [
+        {
+          "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
+          "type": "image/png",
+          "title": {{ mustToRawJson (printf "%s as PNG" $style.Title) }},
+          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/map?f=png"
+        },
+        {
+          "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
+          "type": "image/jpeg",
+          "title": {{ mustToRawJson (printf "%s as JPEG" $style.Title) }},
+          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/map?f=jpeg"
+        },
+        {
+          "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
+          "type": "text/html",
+          "title": {{ mustToRawJson (printf "%s as HTML" $style.Title) }},
+          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/map?f=html"
+        },
+        {
+          "rel": "https://www.opengis.net/def/rel/ogc/1.0/legend",
+          "type": {{ mustToRawJson ($.Config.OgcAPI.Maps.Dataset.GetDatasetStyle $style.ID).LegendMediaType }},
+          "title": {{ mustToRawJson (printf "Legend for %s" $style.Title) }},
+          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/legend"
+        }
+      ]
+    }
+    {{ end }}
+    {{ end }}
     {{ range $coll := .Config.OgcAPI.Maps.Collections }}
     {{ range $style := $coll.GetStyles }}
     {{ if $hasStyle }},{{ end }}{{ $hasStyle = true }}

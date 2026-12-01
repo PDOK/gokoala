@@ -1,5 +1,10 @@
 package config
 
+import (
+	"fmt"
+	"strconv"
+)
+
 // +kubebuilder:object:generate=true
 type GeoSpatialCollectionMetadata struct {
 	// Human-friendly title of this collection. When no title is specified the collection ID is used.
@@ -61,6 +66,18 @@ type Extent struct {
 	// +kubebuilder:validation:MinItems=2
 	// +kubebuilder:validation:MaxItems=2
 	Interval []string `yaml:"interval,omitempty" json:"interval,omitempty" validate:"omitempty,len=2"`
+}
+
+func (e *Extent) BboxAsFloat64s() ([]float64, error) {
+	bbox := make([]float64, 0, len(e.Bbox))
+	for _, coordinate := range e.Bbox {
+		value, err := strconv.ParseFloat(coordinate, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid extent coordinate %q: %w", coordinate, err)
+		}
+		bbox = append(bbox, value)
+	}
+	return bbox, nil
 }
 
 // +kubebuilder:object:generate=true
