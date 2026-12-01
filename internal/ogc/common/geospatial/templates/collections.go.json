@@ -33,8 +33,8 @@
       "id" : "{{ $coll.ID }}",
       {{ if and $cfg.OgcAPI.Maps ($cfg.OgcAPI.Maps.Collections.ContainsID $coll.ID) }}
       {{ $limits := $cfg.OgcAPI.Maps.Limits.ParameterLimits }}
-      "minScaleDenominator": {{ $limits.MinScaleDenominator }},
-      "maxScaleDenominator": {{ $limits.MaxScaleDenominator }},
+      "minScaleDenominator": {{ formatfloat $limits.MinScaleDenominator }},
+      "maxScaleDenominator": {{ formatfloat $limits.MaxScaleDenominator }},
       {{ end }}
       {{ if and $coll.Metadata $coll.Metadata.Title }}
       "title" : "{{ $coll.Metadata.Title }}"

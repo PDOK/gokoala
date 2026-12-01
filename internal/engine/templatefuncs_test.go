@@ -314,3 +314,21 @@ func TestHasField(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatFloat(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    float64
+		expected string
+	}{
+		{"whole number", 5000000, "5000000"},
+		{"fractional number", 1000.0000001, "1000.0000001"},
+		{"small number", 1e-8, "0.00000001"},
+		{"large number", 1e22, "10000000000000000000000"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, formatFloat(tt.input))
+		})
+	}
+}
