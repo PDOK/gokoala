@@ -422,15 +422,18 @@ func TestStyles_HTML(t *testing.T) {
 }
 
 func testMapsConfig() *config.OgcAPIMaps {
-	return &config.OgcAPIMaps{
+	maps := &config.OgcAPIMaps{
 		Backend: &config.MapsBackend{
 			Type: "externalWms",
 			ExternalWMS: &config.ExternalWMSBackend{
 				URL: &config.URL{URL: &url.URL{Scheme: "https", Host: "wms.foobar.example", Path: "/wms"}},
 			},
 		},
-		MaxWidth:  4000,
-		MaxHeight: 4000,
+		Limits: config.MapsLimits{
+			MaxWidth: 4000, MaxHeight: 4000,
+			MinScaleDenominator: "1000", MaxScaleDenominator: "5000000",
+			MinMMPerPixel: "0.07", MaxMMPerPixel: "1.12",
+		},
 		DefaultMap: config.DefaultMap{
 			CRS:        "EPSG:28992",
 			Width:      506,
@@ -449,6 +452,8 @@ func testMapsConfig() *config.OgcAPIMaps {
 			},
 		},
 	}
+	maps.Defaults()
+	return maps
 }
 
 func doGet(h http.Handler, target string) *httptest.ResponseRecorder {

@@ -123,6 +123,8 @@ Collection: Collectie
 Definition: definitie
 GeographicExtent: Geografische begrenzing
 TemporalExtent: Temporele begrenzing
+MinScaleDenominator: Minimum schaal
+MaxScaleDenominator: Maximum schaal
 GoTo: Ga naar de
 ViewIn: Bekijk in de
 Browse: Blader door de

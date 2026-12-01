@@ -1,6 +1,11 @@
 {{- /*gotype: github.com/PDOK/gokoala/internal/engine.TemplateData*/ -}}
 {
   "id" : "{{ .Params.Collection.ID }}",
+  {{ if and .Config.OgcAPI.Maps (.Config.OgcAPI.Maps.Collections.ContainsID .Params.Collection.ID) }}
+  {{ $limits := .Config.OgcAPI.Maps.Limits.ParameterLimits }}
+  "minScaleDenominator": {{ $limits.MinScaleDenominator }},
+  "maxScaleDenominator": {{ $limits.MaxScaleDenominator }},
+  {{ end }}
   {{ if and .Params.Collection.Metadata .Params.Collection.Metadata.Title }}
   "title" : "{{ .Params.Collection.Metadata.Title }}",
   {{ else }}

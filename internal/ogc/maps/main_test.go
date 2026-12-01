@@ -338,8 +338,11 @@ func newTestEngine(t *testing.T, wmsURL string) *engine.Engine {
 						URL: &config.URL{URL: wms},
 					},
 				},
-				MaxWidth:  4000,
-				MaxHeight: 4000,
+				Limits: config.MapsLimits{
+					MaxWidth: 4000, MaxHeight: 4000,
+					MinScaleDenominator: "1000", MaxScaleDenominator: "5000000",
+					MinMMPerPixel: "0.07", MaxMMPerPixel: "1.12",
+				},
 				DefaultMap: config.DefaultMap{
 					CRS:        "EPSG:28992",
 					Width:      506,
@@ -432,7 +435,7 @@ func TestMapParamsHTTP(t *testing.T) {
 		{name: "width only", query: "width=800", wantStatus: http.StatusOK, wantContentCrs: rd},
 		{name: "height only", query: "height=600", wantStatus: http.StatusOK, wantContentCrs: rd},
 		{name: "default bbox with scale", query: "scale-denominator=1000000", wantStatus: http.StatusOK, wantContentCrs: rd},
-		{name: "scale subpixel dimensions", query: "scale-denominator=1e300", wantStatus: http.StatusOK, wantContentCrs: rd},
+		{name: "scale beyond maximum", query: "scale-denominator=1e300", wantStatus: http.StatusBadRequest},
 		{name: "scale with bbox", query: "bbox=" + bboxRD + "&bbox-crs=" + rd28992URI + "&scale-denominator=100000",
 			wantStatus: http.StatusOK, wantContentCrs: rd},
 		{name: "scale with width", query: "scale-denominator=1000&width=1", wantStatus: http.StatusBadRequest},
@@ -450,12 +453,12 @@ func TestMapParamsHTTP(t *testing.T) {
 		{name: "invalid scale zero", query: "scale-denominator=0", wantStatus: http.StatusBadRequest},
 		{name: "invalid scale negative", query: "scale-denominator=-1", wantStatus: http.StatusBadRequest},
 		{name: "invalid scale infinity", query: "scale-denominator=Inf", wantStatus: http.StatusBadRequest},
-		{name: "scale resolution underflow", query: "scale-denominator=1e-320", wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "scale below minimum", query: "scale-denominator=1e-320", wantStatus: http.StatusBadRequest},
 		{name: "scale resolution overflow", query: "scale-denominator=1e308&mm-per-pixel=1000000", wantStatus: http.StatusBadRequest},
 		{name: "empty width", query: "width=", wantStatus: http.StatusOK, wantContentCrs: rd},
 		{name: "empty height", query: "height=", wantStatus: http.StatusOK, wantContentCrs: rd},
-		{name: "calculated scale dimensions exceed limits", query: "scale-denominator=1", wantStatus: http.StatusRequestEntityTooLarge},
-		{name: "calculated scale dimension overflows", query: "scale-denominator=1e-300", wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "scale one below minimum", query: "scale-denominator=1", wantStatus: http.StatusBadRequest},
+		{name: "scale tiny below minimum", query: "scale-denominator=1e-300", wantStatus: http.StatusBadRequest},
 		{name: "crs only", query: "crs=" + rd28992URI, wantStatus: http.StatusOK, wantContentCrs: rd},
 		{name: "bbox only", query: "bbox=" + bboxCRS84, wantStatus: http.StatusOK, wantContentCrs: rd},
 		{name: "bbox-crs only without bbox is ignored", query: "bbox-crs=" + domain.WGS84CrsURI,
@@ -516,6 +519,44 @@ func TestMapParamsHTTP(t *testing.T) {
 
 }
 
+func TestMapParameterLimitsHTTP(t *testing.T) {
+	router := newTestRouter(t, newMockWMS(t).URL, func(m *config.OgcAPIMaps) {
+		m.Limits.MinScaleDenominator, m.Limits.MaxScaleDenominator = "1000.5", "2000000"
+		m.Limits.MinMMPerPixel, m.Limits.MaxMMPerPixel = "0.1", "0.9"
+		m.Dataset = &config.MapsDataset{
+			SupportedSrs: testSupportedSrs,
+			Layers:       m.Collections[0].Layers,
+		}
+	})
+	for _, path := range []string{
+		"/map",
+		"/styles/" + testStyle + "/map",
+		"/collections/" + testCollection + "/map",
+		"/collections/" + testCollection + "/styles/" + testStyle + "/map",
+	} {
+		for _, tt := range []struct {
+			name, query string
+			status      int
+		}{
+			{"scale minimum", "center=5,52&scale-denominator=1000.5", http.StatusOK},
+			{"scale maximum", "center=5,52&scale-denominator=2000000", http.StatusOK},
+			{"scale below", "scale-denominator=1000.49", http.StatusBadRequest},
+			{"scale above", "scale-denominator=2000001", http.StatusBadRequest},
+			{"pixel minimum", "mm-per-pixel=0.1", http.StatusOK},
+			{"pixel maximum", "mm-per-pixel=0.9", http.StatusOK},
+			{"pixel below", "mm-per-pixel=0.099", http.StatusBadRequest},
+			{"pixel above", "mm-per-pixel=0.901", http.StatusBadRequest},
+			{"omitted", "", http.StatusOK},
+		} {
+			t.Run(path+"/"+tt.name, func(t *testing.T) {
+				rr := doGet(router, path+"?"+tt.query, "image/png")
+				require.Equal(t, tt.status, rr.Code, rr.Body.String())
+			})
+		}
+	}
+}
+
+
 func TestCenterWMSRequest(t *testing.T) {
 	for _, mapPath := range []string{
 		"/collections/" + testCollection + "/map",
@@ -555,7 +596,7 @@ func TestCenterWMSRequest(t *testing.T) {
 		t.Run("default dimensions obey limits", func(t *testing.T) {
 			var received bool
 			wms := newMockWMS(t, func(*http.Request) { received = true })
-			router := newTestRouter(t, wms.URL, func(maps *config.OgcAPIMaps) { maps.MaxWidth = 505 })
+			router := newTestRouter(t, wms.URL, func(maps *config.OgcAPIMaps) { maps.Limits.MaxWidth = 505 })
 			rr := doGet(router, "/collections/"+testCollection+"/map?center=5,52&scale-denominator=10000", "image/png")
 			require.Equal(t, http.StatusRequestEntityTooLarge, rr.Code, rr.Body.String())
 			require.False(t, received)
@@ -607,7 +648,7 @@ func TestMapLimitsHTTP(t *testing.T) {
 					var calls atomic.Int32
 					wms := newMockWMS(t, func(*http.Request) { calls.Add(1) })
 					router := newTestRouter(t, wms.URL, func(m *config.OgcAPIMaps) {
-						m.MaxWidth, m.MaxHeight = tt.maxWidth, tt.maxHeight
+						m.Limits.MaxWidth, m.Limits.MaxHeight = tt.maxWidth, tt.maxHeight
 					})
 					rr := doGet(router, mapPath+"?f="+format+"&"+tt.query, "")
 					require.Equal(t, tt.wantStatus, rr.Code, rr.Body.String())
@@ -665,7 +706,9 @@ func TestMapScaleWMSRequest(t *testing.T) {
 		bbox := geom.NewBounds(geom.XY).Set(154500, 462500, 155500, 463500)
 		width, height, err := physicalBboxDimensions(bbox, "EPSG:28992")
 		require.NoError(t, err)
-		router := newTestRouter(t, newMockWMS(t).URL, nil)
+		router := newTestRouter(t, newMockWMS(t).URL, func(m *config.OgcAPIMaps) {
+			m.Limits.MinScaleDenominator = "800"
+		})
 		for _, tt := range []struct {
 			pixels float64
 			status int

@@ -94,10 +94,13 @@ func (m *Maps) validateAndResolveMapRequest(request *MapRequest) error {
 	if err := request.validateParamCombinations(); err != nil {
 		return err
 	}
+	if err := request.validateParamLimits(m.engine.Config.OgcAPI.Maps.Limits); err != nil {
+		return err
+	}
 	if err := request.resolveValues(m.engine.Config.OgcAPI.Maps.DefaultMap); err != nil {
 		return err
 	}
-	return request.validateResolved(m.engine.Config.OgcAPI.Maps)
+	return request.validateResolved(m.engine.Config.OgcAPI.Maps.Limits)
 }
 
 func (m *Maps) serveMap(w http.ResponseWriter, r *http.Request, collection config.MapsCollection, request MapRequest) {

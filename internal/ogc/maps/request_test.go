@@ -9,6 +9,28 @@ import (
 	"github.com/twpayne/go-geom"
 )
 
+func TestValidateParamLimitErrors(t *testing.T) {
+	limits := config.MapsLimits{
+		MinScaleDenominator: "1000", MaxScaleDenominator: "2000",
+		MinMMPerPixel: "0.1", MaxMMPerPixel: "0.9",
+	}
+	for _, tt := range []struct {
+		name      string
+		requested MapViewParameters
+		wantError string
+	}{
+		{"scale below minimum", MapViewParameters{scaleDenominator: 999}, "scale-denominator 999 is below minimum (1000)"},
+		{"scale above maximum", MapViewParameters{scaleDenominator: 2001}, "scale-denominator 2001 exceeds maximum (2000)"},
+		{"pixel size below minimum", MapViewParameters{mmPerPixel: 0.09}, "mm-per-pixel 0.09 is below minimum (0.1)"},
+		{"pixel size above maximum", MapViewParameters{mmPerPixel: 1}, "mm-per-pixel 1 exceeds maximum (0.9)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			request := MapRequest{requested: tt.requested}
+			require.EqualError(t, request.validateParamLimits(limits), tt.wantError)
+		})
+	}
+}
+
 func TestMapRequestResolutionPreservesRequested(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
