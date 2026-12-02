@@ -123,6 +123,8 @@ Collection: Collection
 Definition: definition
 GeographicExtent: Geographic extent
 TemporalExtent: Temporal extent
+MinScaleDenominator: Minimum scale denominator
+MaxScaleDenominator: Maximum scale denominator
 GoTo: Go to the
 ViewIn: View in the
 Browse: Browse through the

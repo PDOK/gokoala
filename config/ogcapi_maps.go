@@ -23,6 +23,25 @@ type OgcAPIMaps struct {
 	// Backend used to render maps.
 	Backend *MapsBackend `yaml:"backend" json:"backend" validate:"required"`
 
+	// Limits on map dimensions and request parameters.
+	// +optional
+	// +kubebuilder:default={}
+	Limits MapsLimits `yaml:"limits,omitempty" json:"limits,omitempty"`
+
+	// Default map view used when request parameters are omitted.
+	DefaultMap DefaultMap `yaml:"defaultMap" json:"defaultMap" validate:"required"`
+
+	// Dataset to be served as a map through this API.
+	// +optional
+	Dataset *MapsDataset `yaml:"dataset,omitempty" json:"dataset,omitempty"`
+
+	// Collections to be served as maps through this API.
+	// +optional
+	Collections MapsCollections `yaml:"collections,omitempty" json:"collections,omitempty" validate:"omitempty,dive"`
+}
+
+// +kubebuilder:object:generate=true
+type MapsLimits struct {
 	// Maximum map width in pixels.
 	// +optional
 	// +kubebuilder:default=4000
@@ -35,16 +54,23 @@ type OgcAPIMaps struct {
 	// +kubebuilder:validation:Minimum=1
 	MaxHeight int `yaml:"maxHeight,omitempty" json:"maxHeight,omitempty" default:"4000" validate:"gt=0"`
 
-	// Default map view used when request parameters are omitted.
-	DefaultMap DefaultMap `yaml:"defaultMap" json:"defaultMap" validate:"required"`
-
-	// Dataset to be served as a map through this API.
+	// Inclusive minimum scale denominator.
 	// +optional
-	Dataset *MapsDataset `yaml:"dataset,omitempty" json:"dataset,omitempty"`
-
-	// Collections to be served as maps through this API.
+	// +kubebuilder:default="1000"
+	MinScaleDenominator string `yaml:"minScaleDenominator,omitempty" json:"minScaleDenominator,omitempty" default:"1000"`
+	// Inclusive maximum scale denominator.
 	// +optional
-	Collections MapsCollections `yaml:"collections,omitempty" json:"collections,omitempty" validate:"omitempty,dive"`
+	// +kubebuilder:default="5000000"
+	MaxScaleDenominator string `yaml:"maxScaleDenominator,omitempty" json:"maxScaleDenominator,omitempty" default:"5000000"`
+
+	// Inclusive minimum pixel size in millimeters.
+	// +optional
+	// +kubebuilder:default="0.07"
+	MinMMPerPixel string `yaml:"minMmPerPixel,omitempty" json:"minMmPerPixel,omitempty" default:"0.07"`
+	// Inclusive maximum pixel size in millimeters.
+	// +optional
+	// +kubebuilder:default="1.12"
+	MaxMMPerPixel string `yaml:"maxMmPerPixel,omitempty" json:"maxMmPerPixel,omitempty" default:"1.12"`
 }
 
 // +kubebuilder:object:generate=true
@@ -97,7 +123,41 @@ func (o *OgcAPIMaps) Defaults() {
 	}
 }
 
-func (o *OgcAPIMaps) MaxPixels() int64 {
+type MapParameterLimits struct {
+	MinScaleDenominator float64
+	MaxScaleDenominator float64
+	MinMMPerPixel       float64
+	MaxMMPerPixel       float64
+}
+
+func (o *MapsLimits) ParameterLimits() (MapParameterLimits, error) {
+	var limits MapParameterLimits
+	for _, field := range []struct {
+		name  string
+		value string
+		dest  *float64
+	}{
+		{"minScaleDenominator", o.MinScaleDenominator, &limits.MinScaleDenominator},
+		{"maxScaleDenominator", o.MaxScaleDenominator, &limits.MaxScaleDenominator},
+		{"minMmPerPixel", o.MinMMPerPixel, &limits.MinMMPerPixel},
+		{"maxMmPerPixel", o.MaxMMPerPixel, &limits.MaxMMPerPixel},
+	} {
+		value, err := strconv.ParseFloat(field.value, 64)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value <= 0 {
+			return MapParameterLimits{}, fmt.Errorf("maps limits.%s must be a finite positive number, got %q", field.name, field.value)
+		}
+		*field.dest = value
+	}
+	if limits.MinScaleDenominator > limits.MaxScaleDenominator {
+		return MapParameterLimits{}, errors.New("maps limits.minScaleDenominator must not exceed maxScaleDenominator")
+	}
+	if limits.MinMMPerPixel > limits.MaxMMPerPixel {
+		return MapParameterLimits{}, errors.New("maps limits.minMmPerPixel must not exceed maxMmPerPixel")
+	}
+	return limits, nil
+}
+
+func (o *MapsLimits) MaxPixels() int64 {
 	return int64(o.MaxWidth) * int64(o.MaxHeight)
 }
 
@@ -131,6 +191,13 @@ type DefaultMap struct {
 	// +kubebuilder:default="0.28"
 	// +kubebuilder:validation:Pattern=`^\d*\.?\d+$`
 	MMPerPixel string `yaml:"mmPerPixel,omitempty" json:"mmPerPixel,omitempty" validate:"numeric"`
+}
+
+func (dm *DefaultMap) MMPerPixelValue() (float64, error) {
+	if err := validateMMPerPixel(dm.MMPerPixel); err != nil {
+		return 0, err
+	}
+	return strconv.ParseFloat(dm.MMPerPixel, 64)
 }
 
 // +kubebuilder:object:generate=true
@@ -537,15 +604,23 @@ func parseMapEPSGCode(crs string) (int, error) {
 
 func validateMapLimits(o *OgcAPIMaps) error {
 	var errMessages []string
-	largestSafeWidth := int64(math.MaxInt64) / int64(o.MaxHeight)
-	if int64(o.MaxWidth) > largestSafeWidth {
+	largestSafeWidth := int64(math.MaxInt64) / int64(o.Limits.MaxHeight)
+	if int64(o.Limits.MaxWidth) > largestSafeWidth {
 		errMessages = append(errMessages, "maps maxWidth times maxHeight exceeds the maximum supported pixel count")
 	}
-	if o.DefaultMap.Width > o.MaxWidth {
-		errMessages = append(errMessages, fmt.Sprintf("maps defaultMap.width must not exceed maxWidth (%d)", o.MaxWidth))
+	if o.DefaultMap.Width > o.Limits.MaxWidth {
+		errMessages = append(errMessages, fmt.Sprintf("maps defaultMap.width must not exceed maxWidth (%d)", o.Limits.MaxWidth))
 	}
-	if o.DefaultMap.Height > o.MaxHeight {
-		errMessages = append(errMessages, fmt.Sprintf("maps defaultMap.height must not exceed maxHeight (%d)", o.MaxHeight))
+	if o.DefaultMap.Height > o.Limits.MaxHeight {
+		errMessages = append(errMessages, fmt.Sprintf("maps defaultMap.height must not exceed maxHeight (%d)", o.Limits.MaxHeight))
+	}
+	limits, err := o.Limits.ParameterLimits()
+	if err != nil {
+		errMessages = append(errMessages, err.Error())
+	} else if value, err := o.DefaultMap.MMPerPixelValue(); err != nil {
+		errMessages = append(errMessages, err.Error())
+	} else if value < limits.MinMMPerPixel || value > limits.MaxMMPerPixel {
+		errMessages = append(errMessages, "maps defaultMap.mmPerPixel must be within the configured mm-per-pixel limits")
 	}
 	if len(errMessages) > 0 {
 		return fmt.Errorf("invalid config provided:\n%v", errMessages)

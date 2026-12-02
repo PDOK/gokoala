@@ -9,6 +9,7 @@ import (
 
 	gokoalaconfig "github.com/PDOK/gokoala/config"
 
+	"github.com/creasty/defaults"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -139,11 +140,16 @@ func Test_newOpenAPI(t *testing.T) {
 									URL: &gokoalaconfig.URL{URL: &url.URL{Scheme: "https", Host: "wms.foobar.example", Path: "/wms"}},
 								},
 							},
-							MaxWidth: 6000, MaxHeight: 3000,
+							Limits: gokoalaconfig.MapsLimits{
+								MaxWidth: 6000, MaxHeight: 3000,
+								MinScaleDenominator: "1200.5", MaxScaleDenominator: "3000000",
+								MinMMPerPixel: "0.1", MaxMMPerPixel: "0.9",
+							},
 							DefaultMap: gokoalaconfig.DefaultMap{
 								CRS:   "EPSG:28992",
 								Width: 1024, Height: 768,
-								Bbox: []string{"10000", "300000", "280000", "620000"},
+								Bbox:       []string{"10000", "300000", "280000", "620000"},
+								MMPerPixel: "0.3",
 							},
 							Collections: []gokoalaconfig.MapsCollection{
 								{
@@ -182,7 +188,7 @@ func Test_newOpenAPI(t *testing.T) {
 					Version: "2.3.0", Title: "Test API", Abstract: "Test API description",
 					BaseURL: gokoalaconfig.URL{URL: &url.URL{Scheme: "https", Host: "api.example"}},
 					OgcAPI: gokoalaconfig.OgcAPI{Maps: &gokoalaconfig.OgcAPIMaps{
-						MaxWidth: 4000, MaxHeight: 4000,
+						Limits:     gokoalaconfig.MapsLimits{MaxWidth: 4000, MaxHeight: 4000},
 						DefaultMap: gokoalaconfig.DefaultMap{CRS: "EPSG:28992", Width: 800, Height: 600},
 						Dataset:    &gokoalaconfig.MapsDataset{},
 					}},
@@ -205,7 +211,7 @@ func Test_newOpenAPI(t *testing.T) {
 					OgcAPI: gokoalaconfig.OgcAPI{
 						Styles: &gokoalaconfig.OgcAPIStyles{},
 						Maps: &gokoalaconfig.OgcAPIMaps{
-							MaxWidth: 4000, MaxHeight: 4000,
+							Limits:      gokoalaconfig.MapsLimits{MaxWidth: 4000, MaxHeight: 4000},
 							DefaultMap:  gokoalaconfig.DefaultMap{CRS: "EPSG:28992", Width: 800, Height: 600},
 							Dataset:     &gokoalaconfig.MapsDataset{},
 							Collections: []gokoalaconfig.MapsCollection{{ID: "map1"}},
@@ -298,7 +304,7 @@ func Test_newOpenAPI(t *testing.T) {
 									URL: &gokoalaconfig.URL{URL: &url.URL{Scheme: "https", Host: "wms.foobar.example", Path: "/wms"}},
 								},
 							},
-							MaxWidth: 4000, MaxHeight: 4000,
+							Limits: gokoalaconfig.MapsLimits{MaxWidth: 4000, MaxHeight: 4000},
 							DefaultMap: gokoalaconfig.DefaultMap{
 								CRS:   "EPSG:28992",
 								Width: 1024, Height: 768,
@@ -328,6 +334,10 @@ func Test_newOpenAPI(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			if maps := test.args.config.OgcAPI.Maps; maps != nil {
+				require.NoError(t, defaults.Set(&maps.Limits))
+				maps.Defaults()
+			}
 			openAPI := newOpenAPI(test.args.config, []string{test.args.openAPIFile}, nil)
 			assert.NotNil(t, openAPI)
 
@@ -339,17 +349,33 @@ func Test_newOpenAPI(t *testing.T) {
 				var limits struct {
 					Maps map[string]int64 `json:"maps"`
 				}
-				require.NoError(t, json.Unmarshal(spec.Info["x-ogc-limits"], &limits))
+				require.NoError(t, json.Unmarshal(spec.Info["x-OGC-limits"], &limits))
 				require.Equal(t, map[string]int64{
-					"maxWidth": int64(maps.MaxWidth), "maxHeight": int64(maps.MaxHeight), "maxPixels": maps.MaxPixels(),
+					"maxWidth": int64(maps.Limits.MaxWidth), "maxHeight": int64(maps.Limits.MaxHeight), "maxPixels": maps.Limits.MaxPixels(),
 				}, limits.Maps)
-				for name, maximum := range map[string]int{"width": maps.MaxWidth, "height": maps.MaxHeight} {
+				for name, maximum := range map[string]int{"width": maps.Limits.MaxWidth, "height": maps.Limits.MaxHeight} {
 					schema := openAPI.spec.Components.Parameters[name].Value.Schema.Value
 					require.NotNil(t, schema.Max)
 					require.InDelta(t, float64(maximum), *schema.Max, 1e-9)
 					require.NotNil(t, schema.Min)
 					require.InDelta(t, float64(1), *schema.Min, 1e-9)
 				}
+				paramLimits, err := maps.Limits.ParameterLimits()
+				require.NoError(t, err)
+				for name, bounds := range map[string][2]float64{
+					"scale-denominator": {paramLimits.MinScaleDenominator, paramLimits.MaxScaleDenominator},
+					"mm-per-pixel":      {paramLimits.MinMMPerPixel, paramLimits.MaxMMPerPixel},
+				} {
+					schema := openAPI.spec.Components.Parameters[name].Value.Schema.Value
+					require.NotNil(t, schema.Min)
+					require.NotNil(t, schema.Max)
+					require.InDelta(t, bounds[0], *schema.Min, 1e-9)
+					require.InDelta(t, bounds[1], *schema.Max, 1e-9)
+					require.False(t, schema.ExclusiveMin.IsSet())
+				}
+				value, err := maps.DefaultMap.MMPerPixelValue()
+				require.NoError(t, err)
+				require.InDelta(t, value, openAPI.spec.Components.Parameters["mm-per-pixel"].Value.Schema.Value.Default, 1e-9)
 				for _, item := range openAPI.spec.Paths.Map() {
 					if item.Get == nil || !strings.HasSuffix(item.Get.OperationID, ".getMap") {
 						continue
@@ -387,7 +413,7 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 				URL: &gokoalaconfig.URL{URL: &url.URL{Scheme: "https", Host: "wms.foobar.example", Path: "/wms"}},
 			},
 		},
-		MaxWidth: 6000, MaxHeight: 3000,
+		Limits: gokoalaconfig.MapsLimits{MaxWidth: 6000, MaxHeight: 3000},
 		DefaultMap: gokoalaconfig.DefaultMap{
 			CRS: "EPSG:28992", Width: 1024, Height: 768,
 			Bbox: []string{"10000", "300000", "280000", "620000"},
@@ -398,6 +424,8 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 			SupportedSrs: []gokoalaconfig.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 		}},
 	}
+	require.NoError(t, defaults.Set(&maps.Limits))
+	maps.Defaults()
 
 	tests := []struct {
 		name      string

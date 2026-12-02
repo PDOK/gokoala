@@ -1,4 +1,5 @@
 {{- /*gotype: github.com/PDOK/gokoala/internal/engine.TemplateData*/ -}}
+{{- $limits := .Config.OgcAPI.Maps.Limits.ParameterLimits -}}
 {
 	"openapi": "3.0.0",
 	"info": {
@@ -13,11 +14,11 @@
 			"name": "OGC License",
 			"url": "http://www.opengeospatial.org/legal/"
 		},
-        "x-ogc-limits": {
+        "x-OGC-limits": {
             "maps": {
-                "maxWidth": {{ .Config.OgcAPI.Maps.MaxWidth }},
-                "maxHeight": {{ .Config.OgcAPI.Maps.MaxHeight }},
-                "maxPixels": {{ .Config.OgcAPI.Maps.MaxPixels }}
+                "maxWidth": {{ .Config.OgcAPI.Maps.Limits.MaxWidth }},
+                "maxHeight": {{ .Config.OgcAPI.Maps.Limits.MaxHeight }},
+                "maxPixels": {{ .Config.OgcAPI.Maps.Limits.MaxPixels }}
             }
         }
 	},
@@ -282,21 +283,21 @@
 				"required": false,
 				"style": "form",
 				"explode": false,
-				"schema": {"type": "integer", "minimum": 1, "maximum": {{ .Config.OgcAPI.Maps.MaxWidth }}, "default": {{ .Config.OgcAPI.Maps.DefaultMap.Width }}}
+				"schema": {"type": "integer", "minimum": 1, "maximum": {{ .Config.OgcAPI.Maps.Limits.MaxWidth }}, "default": {{ .Config.OgcAPI.Maps.DefaultMap.Width }}}
 			},
 			"scale-denominator": {
 				"name": "scale-denominator",
 				"in": "query",
-				"description": "Positive scale denominator used with the display resolution to calculate image dimensions for the requested or default bbox, or to calculate a bbox around a supplied center with the configured default dimensions. Physical scale is estimated locally at the center of the output bbox; accuracy may vary for large extents. Cannot be combined with width or height. Dimensions exceeding map limits return HTTP 413. Unrepresentable resolutions are rejected.",
+				"description": "Positive scale denominator used with the display resolution to calculate image dimensions for the requested or default bbox, or to calculate a bbox around a supplied center with the configured default dimensions. Physical scale is estimated locally at the center of the output bbox; accuracy may vary for large extents. Cannot be combined with width or height. Values outside the configured range return HTTP 400. Dimensions exceeding map limits return HTTP 413. Unrepresentable resolutions are rejected.",
 				"required": false,
-				"schema": {"type": "number", "exclusiveMinimum": true, "minimum": 0}
+				"schema": {"type": "number", "minimum": {{ $limits.MinScaleDenominator }}, "maximum": {{ $limits.MaxScaleDenominator }}}
 			},
 			"mm-per-pixel": {
 				"name": "mm-per-pixel",
 				"in": "query",
-				"description": "Display pixel size in millimetres. Used with scale-denominator to calculate image dimensions. Defaults to the configured value.",
+				"description": "Display pixel size in millimetres. Used with scale-denominator to calculate image dimensions. Defaults to the configured value. Values outside the configured range return HTTP 400.",
 				"required": false,
-				"schema": {"type": "number", "exclusiveMinimum": true, "minimum": 0}
+				"schema": {"type": "number", "minimum": {{ $limits.MinMMPerPixel }}, "maximum": {{ $limits.MaxMMPerPixel }}, "default": {{ .Config.OgcAPI.Maps.DefaultMap.MMPerPixelValue }}}
 			},
 			"height": {
 				"name": "height",
@@ -305,7 +306,7 @@
 				"required": false,
 				"style": "form",
 				"explode": false,
-				"schema": {"type": "integer", "minimum": 1, "maximum": {{ .Config.OgcAPI.Maps.MaxHeight }}, "default": {{ .Config.OgcAPI.Maps.DefaultMap.Height }}}
+				"schema": {"type": "integer", "minimum": 1, "maximum": {{ .Config.OgcAPI.Maps.Limits.MaxHeight }}, "default": {{ .Config.OgcAPI.Maps.DefaultMap.Height }}}
 			},
 			"f-map": {
 				"name": "f",

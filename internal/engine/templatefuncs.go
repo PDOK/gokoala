@@ -39,6 +39,7 @@ func init() {
 		"isstringslice": isStringSlice,
 		"firstupper":    firstUpper,
 		"hasfield":      hasField,
+		"formatfloat":   formatFloat,
 	}
 	sprigFuncs := sprig.FuncMap() // we also support https://github.com/go-task/slim-sprig functions
 	GlobalTemplateFuncs = combineFuncMaps(customFuncs, sprigFuncs)
@@ -54,6 +55,10 @@ func combineFuncMaps(funcMaps ...map[string]any) map[string]any {
 	}
 
 	return result
+}
+
+func formatFloat(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
 // markdown turn Markdown into HTML.

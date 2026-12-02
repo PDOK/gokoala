@@ -62,6 +62,10 @@
         <table class="table table-borderless table-sm w-100">
             <caption class="visually-hidden">Collection details</caption>
             <tbody>
+                {{ if and .Config.OgcAPI.Maps (.Config.OgcAPI.Maps.Collections.ContainsID .Params.Collection.ID) }}
+                <tr><td class="w-25 fw-bold">{{ i18n "MinScaleDenominator" }}:</td><td>{{ .Config.OgcAPI.Maps.Limits.MinScaleDenominator }}</td></tr>
+                <tr><td class="w-25 fw-bold">{{ i18n "MaxScaleDenominator" }}:</td><td>{{ .Config.OgcAPI.Maps.Limits.MaxScaleDenominator }}</td></tr>
+                {{ end }}
                 {{ if and .Params.Collection.Metadata .Params.Collection.Metadata.Keywords }}
                 <tr>
                     <td class="w-25 text-nowrap fw-bold">

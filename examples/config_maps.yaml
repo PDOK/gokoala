@@ -28,9 +28,14 @@ ogcApi:
       type: externalWms
       externalWms:
         url: https://service.pdok.nl/kadaster/brk-bestuurlijke-gebieden/wms/v1_0
-    # global image limits in pixels (both default to 4000)
-    maxWidth: 4000
-    maxHeight: 4000
+    # parameter limits (shown with their defaults) for OGC API Maps requests
+    limits:
+      maxWidth: 4000
+      maxHeight: 4000
+      minScaleDenominator: "1000"
+      maxScaleDenominator: "5000000"
+      minMmPerPixel: "0.07"
+      maxMmPerPixel: "1.12"
     # default map view, used when request parameters are omitted
     defaultMap:
       crs: EPSG:28992

@@ -65,6 +65,29 @@ func (request *MapRequest) validateParamCombinations() error {
 	return nil
 }
 
+func (request *MapRequest) validateParamLimits(configured config.MapsLimits) error {
+	limits, err := configured.ParameterLimits()
+	if err != nil {
+		return err
+	}
+	scaleDenominator := request.requested.scaleDenominator
+	if scaleDenominator != 0 && scaleDenominator < limits.MinScaleDenominator {
+		return fmt.Errorf("scale-denominator %g is below minimum (%g)", scaleDenominator, limits.MinScaleDenominator)
+	}
+	if scaleDenominator > limits.MaxScaleDenominator {
+		return fmt.Errorf("scale-denominator %g exceeds maximum (%g)", scaleDenominator, limits.MaxScaleDenominator)
+	}
+
+	mmPerPixel := request.requested.mmPerPixel
+	if mmPerPixel != 0 && mmPerPixel < limits.MinMMPerPixel {
+		return fmt.Errorf("mm-per-pixel %g is below minimum (%g)", mmPerPixel, limits.MinMMPerPixel)
+	}
+	if mmPerPixel > limits.MaxMMPerPixel {
+		return fmt.Errorf("mm-per-pixel %g exceeds maximum (%g)", mmPerPixel, limits.MaxMMPerPixel)
+	}
+	return nil
+}
+
 // resolveValues applies defaults and resolves the bbox and dimensions in the output CRS.
 func (request *MapRequest) resolveValues(defaults config.DefaultMap) error {
 	resolved := request.requested
@@ -313,7 +336,7 @@ func transformBoundingBox(bbox [4]float64, inputSRID, outputSRID domain.SRID) ([
 }
 
 // validateResolved checks resolved values after defaults have been applied.
-func (request *MapRequest) validateResolved(limits *config.OgcAPIMaps) error {
+func (request *MapRequest) validateResolved(limits config.MapsLimits) error {
 	resolved := request.resolved
 	if _, err := toMapResolution(resolved.mmPerPixel); err != nil {
 		return err
