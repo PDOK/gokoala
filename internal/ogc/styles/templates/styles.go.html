@@ -33,10 +33,14 @@
             </td>
             <td class="w-auto px-2">
               <select id="styles" class="form-select">
-                {{ if .Params.HasTiles }}
+                {{ if .Config.OgcAPI.Styles }}
                 {{ range $style := .Config.OgcAPI.Styles.SupportedStyles }}
+                {{ $datasetStyle := false }}
+                {{ $collectionStyle := false }}
+                {{ if $.Params.HasMaps }}{{ $datasetStyle = $.Config.OgcAPI.Maps.IsDatasetStyle $style.ID }}{{ end }}
+                {{ if $.Params.HasMaps }}{{ $collectionStyle = $.Config.OgcAPI.Maps.IsCollectionStyle $style.ID }}{{ end }}
                 {{/* The Tiles viewer can only show Mapbox styles. */}}
-                {{ if $style.HasFormat "mapbox" }}
+                {{ if and $.Params.HasTiles ($style.HasFormat "mapbox") }}
                 {{ range $srs := $.Params.SupportedProjections }}
                 {{ $projection := get $projections (index $srs).Srs }}
                 <option data-kind="mapbox"
@@ -47,29 +51,15 @@
                         data-viewer="tiles">{{ $style.Title }} ({{ $projection }})</option>
                 {{ end }}
                 {{ end }}
-                {{ if $style.HasFormat "sld10" }}
+                {{ if $datasetStyle }}
+                <option data-kind="map"
+                        data-url="styles/{{ $style.ID }}/map?f=html"
+                        {{ if $style.Legend }}data-legend="styles/{{ $style.ID }}/legend"{{ end }}
+                        data-format="{{ if $style.HasFormat "sld10" }}Styled Layer Descriptor{{ else }}HTML map{{ end }}">{{ $style.Title }}</option>
+                {{ else if and $.Params.HasTiles (not $collectionStyle) ($style.HasFormat "sld10") }}
                 <option data-kind="sld"
                         data-url="styles/{{ $style.ID }}?f=sld10"
                         data-metadata="styles/{{ $style.ID }}/metadata"
-                        data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
-                {{ end }}
-                {{ end }}
-                {{ end }}
-                {{ if .Params.HasMaps }}
-                {{ if .Config.OgcAPI.Maps.Dataset }}
-                {{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles }}
-                <option data-kind="map"
-                        data-url="styles/{{ $style.ID }}/map?f=html"
-                        data-legend="styles/{{ $style.ID }}/legend"
-                        data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
-                {{ end }}
-                {{ end }}
-                {{ range $coll := .Config.OgcAPI.Maps.Collections }}
-                {{ range $style := $coll.GetStyles }}
-                <option data-kind="map"
-                        data-url="collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map"
-                        data-legend="collections/{{ $coll.ID }}/styles/{{ $style.ID }}/legend"
-                        data-metadata="collections/{{ $coll.ID }}/styles"
                         data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
                 {{ end }}
                 {{ end }}

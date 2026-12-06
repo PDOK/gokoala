@@ -43,13 +43,15 @@
           "type": "text/html",
           "title": {{ mustToRawJson (printf "%s as HTML" $style.Title) }},
           "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}/map?f=html"
-        },
-	{
+        }
+        {{ if $style.Legend }}
+        ,{
           "rel": "https://www.opengis.net/def/rel/ogc/1.0/legend",
-	  "type": {{ mustToRawJson $style.LegendMediaType }},
-	  "title": {{ mustToRawJson (printf "Legend for %s" $style.Title) }},
-	  "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}/legend"
-	}
+          "type": "image/png",
+          "title": {{ mustToRawJson (printf "Legend for %s" $style.Title) }},
+          "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}/legend"
+        }
+        {{ end }}
       ]
     }
     {{ end }}

@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"mime"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -78,10 +76,6 @@ type MapsDataset struct {
 	// Geographic extent of the dataset. CRS84 is used when srs is omitted.
 	Extent *Extent `yaml:"extent" json:"extent" validate:"required"`
 
-	// Legends for dataset styles shared by all layers.
-	// +optional
-	Styles []DatasetMapStyle `yaml:"styles,omitempty" json:"styles,omitempty" validate:"omitempty,dive"`
-
 	// Layers included in the dataset, in rendering order.
 	// +kubebuilder:validation:MinItems=1
 	Layers []MapLayer `yaml:"layers" json:"layers" validate:"required,min=1,dive"`
@@ -89,20 +83,6 @@ type MapsDataset struct {
 	// List of supported CRS for the dataset.
 	// +kubebuilder:validation:MinItems=1
 	SupportedSrs []MapsSupportedSrs `yaml:"supportedSrs" json:"supportedSrs" validate:"required,min=1,dive"`
-}
-
-// +kubebuilder:object:generate=true
-type DatasetMapStyle struct {
-	// ID shared by the dataset layers.
-	// +kubebuilder:validation:Pattern=`^[a-z0-9"]([a-z0-9_-]*[a-z0-9"]+|)$`
-	ID string `yaml:"id" json:"id" validate:"required,lowercase_id"`
-
-	// Path to the combined legend file, relative to the working directory if not absolute.
-	LegendPath string `yaml:"legendPath" json:"legendPath" validate:"required"`
-}
-
-func (s *DatasetMapStyle) LegendMediaType() string {
-	return legendMediaType(s.LegendPath)
 }
 
 type MapsCollections []MapsCollection
@@ -121,6 +101,29 @@ func (o *OgcAPIMaps) Defaults() {
 	if o.DefaultMap.MMPerPixel == "" {
 		o.DefaultMap.MMPerPixel = "0.28"
 	}
+}
+
+// IsDatasetStyle reports whether the dataset references a style.
+func (o *OgcAPIMaps) IsDatasetStyle(id string) bool {
+	return o != nil && o.Dataset != nil && o.Dataset.GetStyle(id) != nil
+}
+
+// IsCollectionStyle reports whether a collection layer references a style.
+func (o *OgcAPIMaps) IsCollectionStyle(id string) bool {
+	if o == nil {
+		return false
+	}
+	for _, collection := range o.Collections {
+		if collection.GetStyle(id) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// IsCollectionOnlyStyle reports whether a style is used only by collection layers.
+func (o *OgcAPIMaps) IsCollectionOnlyStyle(id string) bool {
+	return o.IsCollectionStyle(id) && !o.IsDatasetStyle(id)
 }
 
 type MapParameterLimits struct {
@@ -255,15 +258,6 @@ func (d *MapsDataset) GetStyle(styleID string) *MapStyle {
 	return getMapStyle(d.Layers, styleID)
 }
 
-func (d *MapsDataset) GetDatasetStyle(styleID string) *DatasetMapStyle {
-	for i := range d.Styles {
-		if d.Styles[i].ID == styleID {
-			return &d.Styles[i]
-		}
-	}
-	return nil
-}
-
 func getMapStyle(layers []MapLayer, styleID string) *MapStyle {
 	for _, layer := range layers {
 		for _, style := range layer.Styles {
@@ -309,11 +303,6 @@ func getMapStyles(layers []MapLayer) []MapStyle {
 	return result
 }
 
-// MapsStyleID returns the globally unique ID of a Maps style, as advertised on the global /styles endpoint.
-func (c *Config) MapsStyleID(collectionID, styleID string) string {
-	return strings.ToLower(c.ServiceIdentifier) + "_" + collectionID + "_" + styleID
-}
-
 // +kubebuilder:object:generate=true
 type MapsSupportedSrs struct {
 	// Supported coordinate reference system.
@@ -341,46 +330,27 @@ type MapLayer struct {
 
 // +kubebuilder:object:generate=true
 type MapStyle struct {
-	// Unique ID of the style within this layer.
+	// Unique ID of the style within this layer. Must not contain "__".
 	// +kubebuilder:validation:Pattern=`^[a-z0-9"]([a-z0-9_-]*[a-z0-9"]+|)$`
 	ID string `yaml:"id" json:"id" validate:"required,lowercase_id"`
 
 	// Style name advertised by the backend service.
-	StyleName string `yaml:"styleName" json:"styleName" validate:"required"`
-
-	// Readable title of the style.
-	Title string `yaml:"title" json:"title" validate:"required"`
-
-	// Path to the legend file, relative to the working directory if not absolute.
-	LegendPath string `yaml:"legendPath" json:"legendPath" validate:"required"`
+	BackendStyleName string `yaml:"backendStyleName" json:"backendStyleName" validate:"required"`
 }
 
-func (s *MapStyle) LegendMediaType() string {
-	return legendMediaType(s.LegendPath)
-}
-
-func legendMediaType(path string) string {
-	if mediaType := mime.TypeByExtension(filepath.Ext(path)); mediaType != "" {
-		return mediaType
-	}
-	return "application/octet-stream"
-}
-
-func validateMapCollections(collections []MapsCollection, defaultCRS string) error {
+func validateMapCollections(c *Config) error {
 	var errMessages []string
 	collectionIDs := make(map[string]struct{})
-	globalStyleIDs := make(map[string]string)
-	for _, collection := range collections {
+	for _, collection := range c.OgcAPI.Maps.Collections {
 		if _, exists := collectionIDs[collection.ID]; exists {
 			errMessages = append(errMessages, fmt.Sprintf("duplicate maps collection ID '%s'", collection.ID))
 		}
 		collectionIDs[collection.ID] = struct{}{}
 
 		scope := fmt.Sprintf("maps collection %q", collection.ID)
-		errMessages = append(errMessages, validateMapSupportedSrs(collection.SupportedSrs, defaultCRS, scope)...)
+		errMessages = append(errMessages, validateMapSupportedSrs(collection.SupportedSrs, c.OgcAPI.Maps.DefaultMap.CRS, scope)...)
 		errMessages = append(errMessages, validateMapLayers(collection.Layers, scope)...)
-
-		errMessages = append(errMessages, ambiguousStyleIDs(collection, globalStyleIDs)...)
+		errMessages = append(errMessages, validateCollectionStyles(c, collection)...)
 	}
 
 	if len(errMessages) > 0 {
@@ -420,6 +390,9 @@ func validateMapLayers(layers []MapLayer, scope string) []string {
 
 		styleIDs := make(map[string]struct{})
 		for _, style := range layer.Styles {
+			if strings.Contains(style.ID, StyleProjectionDelimiter) {
+				errMessages = append(errMessages, fmt.Sprintf("style ID %q in layer %q of %s must not contain '%s'", style.ID, layer.ID, scope, StyleProjectionDelimiter))
+			}
 			if _, exists := styleIDs[style.ID]; exists {
 				errMessages = append(errMessages, fmt.Sprintf("duplicate style ID %q in layer %q of %s", style.ID, layer.ID, scope))
 			}
@@ -462,12 +435,11 @@ func validateMapDataset(c *Config) error {
 	return nil
 }
 
-// validateDatasetStyles checks that style IDs are shared by every dataset layer,
-// have exactly one dataset-level entry, and do not conflict with collection or Tiles style IDs.
+// validateDatasetStyles checks style references, consistency across layers, and projected Tiles ID conflicts.
 func validateDatasetStyles(c *Config) []string {
-	var errMessages []string
 	dataset := c.OgcAPI.Maps.Dataset
 	layers := dataset.Layers
+	errMessages := validateMapStyleReferences(c.OgcAPI.Styles, layers, "maps dataset")
 	styleIDs := make(map[string]struct{})
 	for _, layer := range layers {
 		for _, style := range layer.Styles {
@@ -481,65 +453,48 @@ func validateDatasetStyles(c *Config) []string {
 			}
 		}
 	}
-	configured := make(map[string]struct{})
-	for _, style := range dataset.Styles {
-		if _, exists := configured[style.ID]; exists {
-			errMessages = append(errMessages, fmt.Sprintf("duplicate maps dataset style ID %q", style.ID))
-		}
-		configured[style.ID] = struct{}{}
-		if _, exists := styleIDs[style.ID]; !exists {
-			errMessages = append(errMessages, fmt.Sprintf("maps dataset style %q is not configured in any layer", style.ID))
-		}
-	}
-	for styleID := range styleIDs {
-		if _, exists := configured[styleID]; !exists {
-			errMessages = append(errMessages, fmt.Sprintf("maps dataset style %q must have a dataset legend", styleID))
-		}
-	}
-	return append(errMessages, validateDatasetStyleIDs(c, styleIDs)...)
+	errMessages = append(errMessages, validateDatasetStyleIDs(c, styleIDs)...)
+	return errMessages
 }
 
-// validateDatasetStyleIDs checks dataset style IDs against collection and Tiles style IDs.
-func validateDatasetStyleIDs(c *Config, styleIDs map[string]struct{}) []string {
+func validateCollectionStyles(c *Config, collection MapsCollection) []string {
+	scope := fmt.Sprintf("maps collection %q", collection.ID)
+	return validateMapStyleReferences(c.OgcAPI.Styles, collection.Layers, scope)
+}
+
+func validateMapStyleReferences(styles *OgcAPIStyles, layers []MapLayer, scope string) []string {
 	var errMessages []string
-	for styleID := range styleIDs {
-		// Check for collisions between Maps dataset styles and Tiles styles
-		if c.OgcAPI.Tiles != nil && c.OgcAPI.Styles != nil {
-			for _, tileStyle := range c.OgcAPI.Styles.SupportedStyles {
-				tileID, _, _ := strings.Cut(styleID, "__")
-				collision := tileID == tileStyle.ID || styleID == tileStyle.ID
-				for _, projection := range c.OgcAPI.Tiles.GetProjections() {
-					advertised := tileStyle.ID + "__" + strings.ToLower(AllTileProjections[projection.Srs])
-					collision = collision || styleID == advertised
-				}
-				if collision {
-					errMessages = append(errMessages, fmt.Sprintf("Maps dataset style ID %q conflicts with Tiles style %q", styleID, tileStyle.ID))
-				}
-			}
-		}
-		// Check for collisions between Maps dataset styles and Maps collection styles
-		for _, collection := range c.OgcAPI.Maps.Collections {
-			for _, style := range collection.GetStyles() {
-				if styleID == c.MapsStyleID(collection.ID, style.ID) {
-					errMessages = append(errMessages, fmt.Sprintf("maps dataset style ID %q conflicts with maps collection %q style %q", styleID, collection.ID, style.ID))
-				}
+	for _, layer := range layers {
+		for _, ref := range layer.Styles {
+			style := styles.GetStyle(ref.ID)
+			if style == nil {
+				errMessages = append(errMessages, fmt.Sprintf("style %q referenced by %s layer %q is not configured in ogcApi.styles", ref.ID, scope, layer.ID))
 			}
 		}
 	}
 	return errMessages
 }
 
-// ambiguousStyleIDs checks for cases where ids a_b + _c and a_ + b_c would both result in a_b_c..
-func ambiguousStyleIDs(collection MapsCollection, seen map[string]string) []string {
+// validateDatasetStyleIDs checks dataset style IDs against projected Tiles style IDs.
+func validateDatasetStyleIDs(c *Config, styleIDs map[string]struct{}) []string {
 	var errMessages []string
-	for _, style := range collection.GetStyles() {
-		joined, pair := collection.ID+"_"+style.ID, collection.ID+"/"+style.ID
-		if previous, exists := seen[joined]; exists {
-			errMessages = append(errMessages, fmt.Sprintf("ambiguous global style ID '%s': '%s' clashes with '%s'", joined, previous, pair))
-		}
-		seen[joined] = pair
+	if c.OgcAPI.Tiles == nil || c.OgcAPI.Styles == nil {
+		return nil
 	}
-
+	for styleID := range styleIDs {
+		for _, tileStyle := range c.OgcAPI.Styles.SupportedStyles {
+			if !tileStyle.HasFormat("mapbox") {
+				continue
+			}
+			// Check for collisions between Maps dataset styles and Tiles styles.
+			for _, projection := range c.OgcAPI.Tiles.GetProjections() {
+				advertised := tileStyle.ID + StyleProjectionDelimiter + strings.ToLower(AllTileProjections[projection.Srs])
+				if styleID == advertised {
+					errMessages = append(errMessages, fmt.Sprintf("maps dataset style ID %q conflicts with projected Tiles style %q", styleID, advertised))
+				}
+			}
+		}
+	}
 	return errMessages
 }
 
@@ -638,37 +593,5 @@ func validateMMPerPixel(mmPerPixel string) error {
 		return fmt.Errorf("mmPerPixel in default map must be finite and positive, got '%s'", mmPerPixel)
 	}
 
-	return nil
-}
-
-func validateMapLegendPaths(maps *OgcAPIMaps) error {
-	if maps.Dataset != nil {
-		for _, style := range maps.Dataset.Styles {
-			if !isExistingLocalFile(style.LegendPath) {
-				return fmt.Errorf("legendPath for maps dataset style %q should be an existing file: %q", style.ID, style.LegendPath)
-			}
-		}
-		if err := validateMapLayerLegendPaths(maps.Dataset.Layers, "maps dataset"); err != nil {
-			return err
-		}
-	}
-	for _, collection := range maps.Collections {
-		scope := fmt.Sprintf("maps collection %q", collection.ID)
-		if err := validateMapLayerLegendPaths(collection.Layers, scope); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func validateMapLayerLegendPaths(layers []MapLayer, scope string) error {
-	for _, layer := range layers {
-		for _, style := range layer.Styles {
-			if !isExistingLocalFile(style.LegendPath) {
-				return fmt.Errorf("legendPath for %s, layer %q, style %q should be an existing file: %q", scope, layer.ID, style.ID, style.LegendPath)
-			}
-		}
-	}
 	return nil
 }

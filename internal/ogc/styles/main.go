@@ -3,7 +3,6 @@ package styles
 import (
 	"log"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -14,10 +13,9 @@ import (
 )
 
 const (
-	templatesDir        = "internal/ogc/styles/templates/"
-	stylesPath          = "/styles"
-	stylesCrumb         = "styles/"
-	projectionDelimiter = "__"
+	templatesDir = "internal/ogc/styles/templates/"
+	stylesPath   = "/styles"
+	stylesCrumb  = "styles/"
 )
 
 var (
@@ -55,8 +53,7 @@ type stylesMetadataTemplateData struct {
 }
 
 type Styles struct {
-	engine                *engine.Engine
-	localResourcesHandler http.Handler
+	engine *engine.Engine
 }
 
 func NewStyles(e *engine.Engine) *Styles {
@@ -112,10 +109,6 @@ func setupTilesStyles(e *engine.Engine, styles *Styles, data *stylesTemplateData
 
 	e.Router.Get(stylesPath+"/{style}", styles.Style())
 	e.Router.Get(stylesPath+"/{style}/metadata", styles.Metadata())
-
-	if res := e.Config.Resources; res != nil && res.Directory != nil && *res.Directory != "" {
-		styles.localResourcesHandler = http.FileServer(http.Dir(*res.Directory))
-	}
 }
 
 func (s *Styles) Styles() http.HandlerFunc {
@@ -193,60 +186,17 @@ func (s *Styles) hasFormat(id, format string) bool {
 
 func (s *Styles) Legend() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		style := chi.URLParam(r, "style")
-		if s.isMapsDatasetLegend(style) {
-			s.handleMapsDatasetLegend(w, r, style)
+		styleParam := chi.URLParam(r, "style")
+		_, styleID := s.resolveStyle(styleParam, nil)
+
+		maps := s.engine.Config.OgcAPI.Maps
+		style := s.engine.Config.OgcAPI.Styles.GetStyle(styleID)
+		if style == nil || !style.HasLegend() || maps.IsCollectionOnlyStyle(styleID) ||
+			(s.engine.Config.OgcAPI.Tiles == nil && !maps.IsDatasetStyle(styleParam)) {
+			engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
 			return
 		}
-		s.handleTilesStyleLegend(w, r, style)
-	}
-}
-
-func (s *Styles) isMapsDatasetLegend(style string) bool {
-	maps := s.engine.Config.OgcAPI.Maps
-	return maps != nil && maps.Dataset != nil && maps.Dataset.GetDatasetStyle(style) != nil
-}
-
-func (s *Styles) handleMapsDatasetLegend(w http.ResponseWriter, r *http.Request, style string) {
-	mapStyle := s.engine.Config.OgcAPI.Maps.Dataset.GetDatasetStyle(style)
-	http.ServeFile(w, r, mapStyle.LegendPath)
-}
-
-func (s *Styles) handleTilesStyleLegend(w http.ResponseWriter, r *http.Request, styleParam string) {
-	if s.engine.Config.OgcAPI.Styles == nil || s.engine.Config.OgcAPI.Tiles == nil {
-		engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleParam)
-		return
-	}
-	_, styleID := s.resolveStyle(styleParam, nil)
-
-	// search matching legend when configured
-	var legend string
-	for _, supportedStyle := range s.engine.Config.OgcAPI.Styles.SupportedStyles {
-		if supportedStyle.ID == styleID && supportedStyle.Legend != nil {
-			legend = *supportedStyle.Legend
-			break
-		}
-	}
-	if s.engine.Config.Resources == nil {
-		engine.RenderProblem(engine.ProblemNotFound, w, "no legends configured")
-		return
-	}
-	if legend == "" {
-		engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
-		return
-	}
-
-	// rewrite legend url to configured legend resource (png file).
-	switch {
-	case s.localResourcesHandler != nil:
-		r.URL.Path = legend
-		s.localResourcesHandler.ServeHTTP(w, r)
-	case s.engine.Config.Resources.URL != nil:
-		legendURL, _ := url.JoinPath(s.engine.Config.Resources.URL.String(), legend)
-		target, _ := url.ParseRequestURI(legendURL)
-		s.engine.ReverseProxy(w, r, target, false, "")
-	default:
-		engine.RenderProblem(engine.ProblemServerError, w, "legend not properly configured")
+		s.engine.ServeResource(w, r, *style.Legend)
 	}
 }
 
@@ -260,7 +210,7 @@ func (s *Styles) resolveStyle(styleParam string, styleFormat *string) (style, st
 		return styleParam, styleParam
 	}
 
-	styleID = strings.Split(styleParam, projectionDelimiter)[0]
+	styleID = strings.Split(styleParam, config.StyleProjectionDelimiter)[0]
 
 	// Previously, the API did not utilise separate styles per projection; whereas the current implementation
 	// advertises Mapbox styles for each available projection.
@@ -268,7 +218,7 @@ func (s *Styles) resolveStyle(styleParam string, styleFormat *string) (style, st
 	// Mapbox URLs without an explicit projection are defaulted to the first configured projection.
 	style = styleParam
 	if styleParam == styleID {
-		style = styleParam + projectionDelimiter + defaultProjection
+		style = styleParam + config.StyleProjectionDelimiter + defaultProjection
 	}
 
 	return style, styleID
@@ -282,7 +232,7 @@ func renderStylesPerProjection(e *engine.Engine, supportedProjections []config.S
 		}
 		for _, supportedSrs := range supportedProjections {
 			projection := config.AllTileProjections[supportedSrs.Srs]
-			styleInstanceID := style.ID + projectionDelimiter + strings.ToLower(projection)
+			styleInstanceID := style.ID + config.StyleProjectionDelimiter + strings.ToLower(projection)
 			renderStyle(e, style, styleInstanceID, projection, supportedSrs.ZoomLevelRange, engine.FormatMapboxStyle)
 		}
 	}
@@ -290,6 +240,11 @@ func renderStylesPerProjection(e *engine.Engine, supportedProjections []config.S
 
 func renderStylesWithoutProjection(e *engine.Engine) {
 	for _, style := range e.Config.OgcAPI.Styles.SupportedStyles {
+		maps := e.Config.OgcAPI.Maps
+		// Collection-only styles are not advertised at the global level.
+		if maps.IsCollectionOnlyStyle(style.ID) {
+			continue
+		}
 		if style.HasFormat(engine.FormatSLD) {
 			renderStyle(e, style, style.ID, "", config.ZoomLevelRange{}, engine.FormatSLD)
 		}

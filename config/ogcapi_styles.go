@@ -2,6 +2,9 @@ package config
 
 import "slices"
 
+// StyleProjectionDelimiter separates a style ID from a Tiles projection.
+const StyleProjectionDelimiter = "__"
+
 // +kubebuilder:object:generate=true
 type OgcAPIStyles struct {
 	// ID of the style to use a default
@@ -12,6 +15,19 @@ type OgcAPIStyles struct {
 
 	// Styles exposed though this API
 	SupportedStyles []Style `yaml:"supportedStyles" json:"supportedStyles" validate:"required,dive"`
+}
+
+// GetStyle returns the configured style with the given ID.
+func (s *OgcAPIStyles) GetStyle(id string) *Style {
+	if s == nil {
+		return nil
+	}
+	for i := range s.SupportedStyles {
+		if s.SupportedStyles[i].ID == id {
+			return &s.SupportedStyles[i]
+		}
+	}
+	return nil
 }
 
 // +kubebuilder:object:generate=true
@@ -57,6 +73,10 @@ type Style struct {
 
 func (s Style) HasFormat(format string) bool {
 	return slices.ContainsFunc(s.Formats, func(f StyleFormat) bool { return f.Format == format })
+}
+
+func (s Style) HasLegend() bool {
+	return s.Legend != nil && *s.Legend != ""
 }
 
 // +kubebuilder:object:generate=true

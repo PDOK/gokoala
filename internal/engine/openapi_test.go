@@ -155,7 +155,7 @@ func Test_newOpenAPI(t *testing.T) {
 								{
 									ID: "map1",
 									Layers: []gokoalaconfig.MapLayer{
-										{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", Title: "Style 1", StyleName: "default"}}},
+										{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", BackendStyleName: "default"}}},
 									},
 									SupportedSrs: []gokoalaconfig.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 								},
@@ -420,7 +420,7 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 		},
 		Collections: []gokoalaconfig.MapsCollection{{
 			ID:           "map1",
-			Layers:       []gokoalaconfig.MapLayer{{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", Title: "Style 1", StyleName: "default"}}}},
+			Layers:       []gokoalaconfig.MapLayer{{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", BackendStyleName: "default"}}}},
 			SupportedSrs: []gokoalaconfig.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 		}},
 	}

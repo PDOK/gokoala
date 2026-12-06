@@ -64,6 +64,8 @@
         {{ end }}
         {{ $style := .Params.Metadata.ID }}
         {{ $projection := .Params.Projection }}
+        {{ $collectionOnlyStyle := false }}
+        {{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end }}
         {{ $externalStyleId := $style }}
         {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
         {{ range $sh_index, $styleFormat := .Params.Metadata.Formats }}
@@ -90,7 +92,7 @@
         {{ end }}
         </tbody>
     </table>
-    {{ if and .Params.Metadata.Legend .Config.Resources }}
+    {{ if and .Params.Metadata.Legend .Config.Resources (not $collectionOnlyStyle) }}
         <h2>{{ i18n "Legend" }}</h2>
         <img src="{{ $baseUrl }}/styles/{{ $externalStyleId }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}"/>
     {{ end }}

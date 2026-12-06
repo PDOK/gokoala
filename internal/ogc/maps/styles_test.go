@@ -3,8 +3,11 @@ package maps
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
+	"github.com/PDOK/gokoala/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,6 +19,44 @@ type stylesLink struct {
 	Type  string `json:"type"`
 	Href  string `json:"href"`
 	Title string `json:"title"`
+}
+
+func TestCollectionStyleLegend(t *testing.T) {
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/resources/legend.png", r.URL.Path)
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("legend"))
+	}))
+	defer remote.Close()
+	remoteURL, err := url.Parse(remote.URL + "/resources")
+	require.NoError(t, err)
+
+	for _, tt := range []struct {
+		name      string
+		resources *config.Resources
+	}{
+		{name: "local", resources: &config.Resources{Directory: new("internal/ogc/styles/testdata/resources")}},
+		{name: "remote", resources: &config.Resources{URL: &config.URL{URL: remoteURL}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newTestEngine(t, newMockWMS(t).URL)
+			e.Config.Resources = tt.resources
+			e.Config.OgcAPI.Styles.GetStyle(testStyle).Legend = new("legend.png")
+			NewMaps(e)
+
+			list := doGet(e.Router, "/collections/"+testCollection+"/styles", "application/json")
+			require.Equal(t, http.StatusOK, list.Code)
+			assert.Contains(t, list.Body.String(), "/collections/"+testCollection+"/styles/"+testStyle+"/legend")
+			assert.Contains(t, list.Body.String(), `"type": "image/png"`)
+			rr := doGet(e.Router, "/collections/"+testCollection+"/styles/"+testStyle+"/legend", "")
+			require.Equal(t, http.StatusOK, rr.Code)
+			assert.Contains(t, rr.Header().Get("Content-Type"), "image/png")
+			assert.Equal(t, http.StatusNotFound, doGet(e.Router, "/collections/"+testCollection+"/styles/unknown/legend", "").Code)
+			assert.Equal(t, http.StatusNotFound, doGet(e.Router, "/collections/unknown/styles/"+testStyle+"/legend", "").Code)
+			e.Config.OgcAPI.Styles.GetStyle(testStyle).Legend = nil
+			assert.Equal(t, http.StatusNotFound, doGet(e.Router, "/collections/"+testCollection+"/styles/"+testStyle+"/legend", "").Code)
+		})
+	}
 }
 
 type stylesResponse struct {
@@ -43,6 +84,7 @@ func TestStylesDescLinks(t *testing.T) {
 
 	var mapLinks []stylesLink
 	for _, link := range stylesRes.Styles[0].Links {
+		assert.NotEqual(t, "https://www.opengis.net/def/rel/ogc/1.0/legend", link.Rel)
 		if link.Rel == relMap {
 			mapLinks = append(mapLinks, link)
 		}

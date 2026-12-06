@@ -4,6 +4,8 @@
   {{ $baseUrl := .Config.BaseURL }}
   {{ $style := .Params.Metadata.ID }}
   {{ $projection := .Params.Projection }}
+  {{ $collectionOnlyStyle := false }}
+  {{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end }}
   {{ $externalStyleId := $style }}
   {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
   "links": [
@@ -27,7 +29,7 @@
             "href": "{{ $baseUrl }}/resources/{{ .Params.Metadata.Thumbnail }}"
         }
         {{ end }}
-        {{ if .Params.Metadata.Legend }}
+        {{ if and .Params.Metadata.Legend (not $collectionOnlyStyle) }}
         ,{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
           "type": "image/png",

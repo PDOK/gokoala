@@ -23,9 +23,13 @@
   {{ end }}
   "styles": [
     {{ $hasStyle := false }}
-    {{ if .Params.HasTiles }}
+    {{ if .Config.OgcAPI.Styles }}
     {{ range $style := .Config.OgcAPI.Styles.SupportedStyles }}
-    {{ if $style.HasFormat "mapbox" }}
+    {{ $datasetStyle := false }}
+    {{ $collectionStyle := false }}
+    {{ if $.Params.HasMaps }}{{ $datasetStyle = $.Config.OgcAPI.Maps.IsDatasetStyle $style.ID }}{{ end }}
+    {{ if $.Params.HasMaps }}{{ $collectionStyle = $.Config.OgcAPI.Maps.IsCollectionStyle $style.ID }}{{ end }}
+    {{ if and $.Params.HasTiles ($style.HasFormat "mapbox") }}
     {{ range $srs_index, $srs := $supportedSrs }}
     {{ if $hasStyle }},{{ end }}{{ $hasStyle = true }}
     {
@@ -37,7 +41,7 @@
           "title": "Style Metadata for {{ $style.ID }}",
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}__{{ get $projections (index $srs).Srs | lower }}/metadata"
         }
-        {{ if $style.Legend }}
+        {{ if and $style.Legend (or (not $collectionStyle) $datasetStyle) }}
         ,{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
           "type": "image/png",
@@ -55,45 +59,23 @@
     }
     {{ end }}
     {{ end }}
-    {{ if $style.HasFormat "sld10" }}
+    {{ if or $datasetStyle (and $.Params.HasTiles (not $collectionStyle) ($style.HasFormat "sld10")) }}
     {{ if $hasStyle }},{{ end }}{{ $hasStyle = true }}
     {
       "id": {{ mustToRawJson $style.ID }},
       "title": {{ mustToRawJson $style.Title }},
       "links": [
+        {{ $hasLink := false }}
+        {{ if and $.Params.HasTiles ($style.HasFormat "sld10") }}
         {
           "rel": "describedby",
           "title": {{ mustToRawJson (printf "Style Metadata for %s" $style.ID) }},
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/metadata"
         }
-        {{ if $style.Legend }}
-        ,{
-          "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": "image/png",
-          "title": {{ mustToRawJson (printf "Style Legend for %s" $style.ID) }},
-          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/legend"
-        }
+        {{ $hasLink = true }}
         {{ end }}
-        ,{
-          "rel": "stylesheet",
-          "title": "OpenGIS Styled Layer Descriptor 1.0 Style",
-          "type": "application/vnd.ogc.sld+xml;version=1.0",
-          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10"
-        }
-      ]
-    }
-    {{ end }}
-    {{/* Add support for more style formats here */}}
-    {{ end }}
-    {{ end }}
-    {{ if .Params.HasMaps }}
-    {{ if .Config.OgcAPI.Maps.Dataset }}
-    {{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles }}
-    {{ if $hasStyle }},{{ end }}{{ $hasStyle = true }}
-    {
-      "id": {{ mustToRawJson $style.ID }},
-      "title": {{ mustToRawJson $style.Title }},
-      "links": [
+        {{ if $datasetStyle }}
+        {{ if $hasLink }},{{ end }}
         {
           "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
           "type": "image/png",
@@ -111,51 +93,30 @@
           "type": "text/html",
           "title": {{ mustToRawJson (printf "%s as HTML" $style.Title) }},
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/map?f=html"
-        },
-        {
-          "rel": "https://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": {{ mustToRawJson ($.Config.OgcAPI.Maps.Dataset.GetDatasetStyle $style.ID).LegendMediaType }},
-          "title": {{ mustToRawJson (printf "Legend for %s" $style.Title) }},
+        }
+        {{ $hasLink = true }}
+        {{ end }}
+        {{ if $style.Legend }}
+        {{ if $hasLink }},{{ end }}{
+          "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
+          "type": "image/png",
+          "title": {{ mustToRawJson (printf "Style Legend for %s" $style.ID) }},
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/legend"
         }
+        {{ $hasLink = true }}
+        {{ end }}
+        {{ if and $.Params.HasTiles ($style.HasFormat "sld10") }}
+        {{ if $hasLink }},{{ end }}{
+          "rel": "stylesheet",
+          "title": "OpenGIS Styled Layer Descriptor 1.0 Style",
+          "type": "application/vnd.ogc.sld+xml;version=1.0",
+          "href": "{{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10"
+        }
+        {{ end }}
       ]
     }
     {{ end }}
-    {{ end }}
-    {{ range $coll := .Config.OgcAPI.Maps.Collections }}
-    {{ range $style := $coll.GetStyles }}
-    {{ if $hasStyle }},{{ end }}{{ $hasStyle = true }}
-    {
-      "id": {{ mustToRawJson ($.Config.MapsStyleID $coll.ID $style.ID) }},
-      "title": {{ mustToRawJson $style.Title }},
-      "links": [
-        {
-          "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
-          "type": "image/png",
-          "title": {{ mustToRawJson (printf "%s as PNG" $style.Title) }},
-          "href": "{{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map?f=png"
-        },
-        {
-          "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
-          "type": "image/jpeg",
-          "title": {{ mustToRawJson (printf "%s as JPEG" $style.Title) }},
-          "href": "{{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map?f=jpeg"
-        },
-        {
-          "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
-          "type": "text/html",
-          "title": {{ mustToRawJson (printf "%s as HTML" $style.Title) }},
-          "href": "{{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map?f=html"
-        },
-	{
-	  "rel": "https://www.opengis.net/def/rel/ogc/1.0/legend",
-	  "type": {{ mustToRawJson $style.LegendMediaType }},
-	  "title": {{ mustToRawJson (printf "Legend for %s" $style.Title) }},
-	  "href": "{{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/legend"
-	}
-      ]
-    }
-    {{ end }}
+    {{/* Add support for more style formats here */}}
     {{ end }}
     {{ end }}
   ]

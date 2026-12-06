@@ -5,6 +5,8 @@
 {{ $baseUrl := .Config.BaseURL -}}
 {{ $style := .Params.Metadata.ID -}}
 {{ $projection := .Params.Projection -}}
+{{ $collectionOnlyStyle := false -}}
+{{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end -}}
 {{ $externalStyleId := $style -}}
 {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end -}}
 # {{ .Config.Title }} {{ .Params.Metadata.Title }} Metadata
@@ -33,7 +35,7 @@
     {{ end -}}
 {{- end }}
     
-{{ if and .Params.Metadata.Legend .Config.Resources -}}
+{{ if and .Params.Metadata.Legend .Config.Resources (not $collectionOnlyStyle) -}}
 ## {{ i18n "Legend" }}
 
 ![{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}]({{ $baseUrl }}/styles/{{ $externalStyleId }}/legend)
