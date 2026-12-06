@@ -12,18 +12,21 @@
 <div class="row py-3">
     <div class="col-md-12">
         {{ markdown .Params.Description }}
-        <p>
-            {{ i18n "MapboxStyleText" }}
-        </p>
+        {{ range .Params.Formats }}
+        {{ if eq .Format "mapbox" }}<p>{{ i18n "MapboxStyleText" }}</p>{{ end }}
+        {{ if eq .Format "sld10" }}<p><a href="{{ $baseUrl }}/styles/{{ $.Params.ID }}?f=sld10">SLD 1.0</a></p>{{ end }}
+        {{ end }}
     </div>
+    {{ range .Params.Formats }}{{ if eq .Format "mapbox" }}
     <div class="col-md-6">
         <script type="module" src="{{ $viewerUrl }}/polyfills.js"></script>
         <script type="module" src="{{ $viewerUrl }}/main.js"></script>
         <app-legend-view id="style-legend-view" class="card"
-                         style-url="{{ $baseUrl }}/styles/{{ .Params.ID }}?f=mapbox">
+                         style-url="{{ $baseUrl }}/styles/{{ $.Params.ID }}?f=mapbox">
         </app-legend-view>
         <noscript>Enable Javascript to display style legend</noscript>
     </div>
+    {{ end }}{{ end }}
 </div>
 {{end}}
 {{end}}

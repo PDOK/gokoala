@@ -35,17 +35,23 @@
               <select id="styles" class="form-select">
                 {{ if .Params.HasTiles }}
                 {{ range $style := .Config.OgcAPI.Styles.SupportedStyles }}
-                {{/* the Tiles viewer can only show Mapbox styles, so flag styles that offer that format */}}
-                {{ $hasMapbox := false }}
-                {{ range $format := $style.Formats }}{{ if eq $format.Format "mapbox" }}{{ $hasMapbox = true }}{{ end }}{{ end }}
+                {{/* The Tiles viewer can only show Mapbox styles. */}}
+                {{ if $style.HasFormat "mapbox" }}
                 {{ range $srs := $.Params.SupportedProjections }}
                 {{ $projection := get $projections (index $srs).Srs }}
                 <option data-kind="mapbox"
                         data-url="styles/{{ $style.ID }}__{{ lower $projection }}"
                         data-metadata="styles/{{ $style.ID }}__{{ lower $projection }}/metadata"
                         data-format="Mapbox style"
-                        data-proj="{{ $projection }}"{{ if $hasMapbox }}
-                        data-viewer="tiles"{{ end }}>{{ $style.Title }} ({{ $projection }})</option>
+                        data-proj="{{ $projection }}"
+                        data-viewer="tiles">{{ $style.Title }} ({{ $projection }})</option>
+                {{ end }}
+                {{ end }}
+                {{ if $style.HasFormat "sld10" }}
+                <option data-kind="sld"
+                        data-url="styles/{{ $style.ID }}?f=sld10"
+                        data-metadata="styles/{{ $style.ID }}/metadata"
+                        data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
                 {{ end }}
                 {{ end }}
                 {{ end }}

@@ -7,7 +7,9 @@
 
 {{ .Params.Description }}
 
-**Style URL:** [{{ $baseUrl }}/styles/{{ .Params.ID }}?f=mapbox]({{ $baseUrl }}/styles/{{ .Params.ID }}?f=mapbox)
+{{ range .Params.Formats -}}
+**Style URL:** [{{ $baseUrl }}/styles/{{ $.Params.ID }}?f={{ .Format }}]({{ $baseUrl }}/styles/{{ $.Params.ID }}?f={{ .Format }})
+{{- end }}
 {{- end }}
 
 {{/* @formatter:on */}}

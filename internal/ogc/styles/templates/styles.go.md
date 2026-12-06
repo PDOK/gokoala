@@ -12,6 +12,7 @@
 {{ if .Params.HasTiles -}}
 {{ $projections := .Params.AllProjections -}}
 {{ range $style := .Config.OgcAPI.Styles.SupportedStyles -}}
+{{ if $style.HasFormat "mapbox" -}}
 {{ range $srs := $.Params.SupportedProjections -}}
 {{ $projection := get $projections (index $srs).Srs -}}
 ### {{ $style.Title }} ({{ $projection }})
@@ -19,6 +20,15 @@
 - **Style:** [{{ $baseUrl }}/styles/{{ $style.ID }}__{{ lower $projection }}]({{ $baseUrl }}/styles/{{ $style.ID }}__{{ lower $projection }})
 - **Format:** Mapbox style
 - **Metadata:** [{{ i18n "StyleMetadata" }}]({{ $baseUrl }}/styles/{{ $style.ID }}__{{ lower $projection }}/metadata)
+
+{{ end -}}
+{{ end -}}
+{{ if $style.HasFormat "sld10" -}}
+### {{ $style.Title }}
+
+- **Style:** [{{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10]({{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10)
+- **Format:** SLD 1.0
+- **Metadata:** [{{ i18n "StyleMetadata" }}]({{ $baseUrl }}/styles/{{ $style.ID }}/metadata)
 
 {{ end -}}
 {{ end -}}

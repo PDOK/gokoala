@@ -64,6 +64,8 @@
         {{ end }}
         {{ $style := .Params.Metadata.ID }}
         {{ $projection := .Params.Projection }}
+        {{ $externalStyleId := $style }}
+        {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
         {{ range $sh_index, $styleFormat := .Params.Metadata.Formats }}
             {{ if eq $styleFormat.Format "mapbox" }}
                 <tr>
@@ -80,7 +82,7 @@
                         Styling
                     </td>
                     <td>
-                        <a href="{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}?f=sld10" aria-label="{{ i18n "View" }} SLD 1.0 Style (OpenGIS Styled Layer Descriptor)">{{ i18n "View" }} SLD 1.0 Style</a>
+                        <a href="{{ $baseUrl }}/styles/{{ $externalStyleId }}?f=sld10" aria-label="{{ i18n "View" }} SLD 1.0 Style (OpenGIS Styled Layer Descriptor)">{{ i18n "View" }} SLD 1.0 Style</a>
                     </td>
                 </tr>
             {{ end }}
@@ -90,7 +92,7 @@
     </table>
     {{ if and .Params.Metadata.Legend .Config.Resources }}
         <h2>{{ i18n "Legend" }}</h2>
-        <img src="{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}"/>
+        <img src="{{ $baseUrl }}/styles/{{ $externalStyleId }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}"/>
     {{ end }}
     </div>
 

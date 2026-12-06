@@ -1,5 +1,7 @@
 package config
 
+import "slices"
+
 // +kubebuilder:object:generate=true
 type OgcAPIStyles struct {
 	// ID of the style to use a default
@@ -51,6 +53,10 @@ type Style struct {
 
 	// This style is offered in the following formats
 	Formats []StyleFormat `yaml:"formats" json:"formats" validate:"required,dive"`
+}
+
+func (s Style) HasFormat(format string) bool {
+	return slices.ContainsFunc(s.Formats, func(f StyleFormat) bool { return f.Format == format })
 }
 
 // +kubebuilder:object:generate=true

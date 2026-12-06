@@ -5,6 +5,8 @@
 {{ $baseUrl := .Config.BaseURL -}}
 {{ $style := .Params.Metadata.ID -}}
 {{ $projection := .Params.Projection -}}
+{{ $externalStyleId := $style -}}
+{{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end -}}
 # {{ .Config.Title }} {{ .Params.Metadata.Title }} Metadata
 
 {{ .Params.Metadata.Description }}
@@ -27,14 +29,14 @@
     {{ if eq $styleFormat.Format "mapbox" -}}
 **Styling:** [{{ i18n "View" }} Mapbox Style]({{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}?f=mapbox)
     {{ else if eq $styleFormat.Format "sld10" -}}
-**Styling:** [{{ i18n "View" }} SLD 1.0 Style]({{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}?f=sld10)
+**Styling:** [{{ i18n "View" }} SLD 1.0 Style]({{ $baseUrl }}/styles/{{ $externalStyleId }}?f=sld10)
     {{ end -}}
 {{- end }}
     
 {{ if and .Params.Metadata.Legend .Config.Resources -}}
 ## {{ i18n "Legend" }}
 
-![{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}]({{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}/legend)
+![{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}]({{ $baseUrl }}/styles/{{ $externalStyleId }}/legend)
 {{- end }}
 
 {{- end }}

@@ -318,7 +318,7 @@ func TestStyles_Markdown(t *testing.T) {
 
 func TestStyles_HTML(t *testing.T) {
 	extraStyles := []config.Style{
-		{ID: "bare", Title: "No formats"},
+		{ID: "sld", Title: "SLD style", Formats: []config.StyleFormat{{Format: "sld10"}}},
 	}
 	tests := []struct {
 		name         string
@@ -374,8 +374,7 @@ func TestStyles_HTML(t *testing.T) {
 			wantOptions: []string{
 				`styles/default__netherlandsrdnewquad" data-metadata` + `="styles/default__netherlandsrdnewquad/metadata" data-format="Mapbox style" data-proj="NetherlandsRDNewQuad" data-viewer="tiles">`,
 				`styles/default__webmercatorquad" data-metadata` + `="styles/default__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad" data-viewer="tiles">`,
-				`data-url="styles/bare__netherlandsrdnewquad" data-metadata="styles/bare__netherlandsrdnewquad/metadata" data-format="Mapbox style" data-proj="NetherlandsRDNewQuad">No formats`,
-				`data-url="styles/bare__webmercatorquad" data-metadata="styles/bare__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad">No formats`,
+				`data-kind="sld" data-url="styles/sld?f=sld10" data-metadata="styles/sld/metadata" data-format="Styled Layer Descriptor">SLD style`,
 			},
 		},
 	}
