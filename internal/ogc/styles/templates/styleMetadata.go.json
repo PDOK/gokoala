@@ -29,10 +29,10 @@
             "href": "{{ $baseUrl }}/resources/{{ .Params.Metadata.Thumbnail }}"
         }
         {{ end }}
-        {{ if and .Params.Metadata.Legend (not $collectionOnlyStyle) }}
+        {{ if and .Params.Metadata.HasLegend (not $collectionOnlyStyle) }}
         ,{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": "image/png",
+          "type": "{{ .Params.Metadata.LegendMediaType }}",
           "title": "Style Legend of {{ $style }}",
           "href": "{{ $baseUrl }}/styles/{{ $externalStyleId }}/legend"
         }

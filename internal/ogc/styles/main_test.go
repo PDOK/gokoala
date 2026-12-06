@@ -190,6 +190,8 @@ func TestStyles_JSON(t *testing.T) {
 			e := newTestStylesEngine(t, tt.withTiles, tt.withMapsDataset || tt.withMapsCollection)
 			if tt.withMapsDataset {
 				addTestMapsDataset(e)
+				e.Config.OgcAPI.Styles.GetStyle("print").Legend = types.PtrTo("landgebied.svg")
+				e.Config.Resources = &config.Resources{Directory: types.PtrTo("examples/resources")}
 			}
 			if tt.withMapsDataset && !tt.withMapsCollection {
 				e.Config.OgcAPI.Maps.Collections = nil
@@ -219,12 +221,27 @@ func TestStyles_JSON(t *testing.T) {
 				gotIDs = append(gotIDs, s.ID)
 				assert.NotEmpty(t, s.Title)
 				assert.NotEmpty(t, s.Links)
+				if s.ID == "print" {
+					foundLegend := false
+					for _, link := range s.Links {
+						if link.Rel == "http://www.opengis.net/def/rel/ogc/1.0/legend" {
+							foundLegend = true
+							assert.Equal(t, "image/svg+xml", link.Type)
+						}
+					}
+					assert.True(t, foundLegend)
+				}
 			}
 			assert.Equal(t, tt.wantIDs, gotIDs)
 			if tt.withTiles {
 				assert.Equal(t, "default", body.Default)
 			} else {
 				assert.Empty(t, body.Default)
+			}
+			if tt.withMapsDataset {
+				legend := doGet(e.Router, "/styles/print/legend")
+				assert.Equal(t, http.StatusOK, legend.Code)
+				assert.Contains(t, legend.Header().Get("Content-Type"), "image/svg+xml")
 			}
 		})
 	}
@@ -633,10 +650,12 @@ func TestStyles_Legend(t *testing.T) {
 		configFile string
 		url        string
 		style      string
+		legend     string
 	}
 	type want struct {
 		bodyContains []string
 		statusCode   int
+		contentType  string
 	}
 	tests := []struct {
 		name   string
@@ -644,14 +663,28 @@ func TestStyles_Legend(t *testing.T) {
 		want   want
 	}{
 		{
-			name: "with legend",
+			name: "with PNG legend",
 			fields: fields{
 				configFile: "internal/ogc/styles/testdata/config_legend.yaml",
 				url:        "http://localhost:8080/styles/default__netherlandsrdnewquad/legend",
 				style:      "default__netherlandsrdnewquad",
 			},
 			want: want{
-				statusCode: http.StatusOK,
+				statusCode:  http.StatusOK,
+				contentType: "image/png",
+			},
+		},
+		{
+			name: "with SVG legend",
+			fields: fields{
+				configFile: "internal/ogc/styles/testdata/config_legend.yaml",
+				url:        "http://localhost:8080/styles/default__netherlandsrdnewquad/legend",
+				style:      "default__netherlandsrdnewquad",
+				legend:     "landgebied.svg",
+			},
+			want: want{
+				statusCode:  http.StatusOK,
+				contentType: "image/svg+xml",
 			},
 		},
 		{
@@ -678,11 +711,23 @@ func TestStyles_Legend(t *testing.T) {
 
 			newEngine, err := engine.NewEngine(tt.fields.configFile, "internal/engine/testdata/test_theme.yaml", "", false, true)
 			require.NoError(t, err)
+			if tt.fields.legend != "" {
+				newEngine.Config.OgcAPI.Styles.GetStyle("default").Legend = &tt.fields.legend
+				newEngine.Config.Resources.Directory = types.PtrTo("examples/resources")
+			}
 			styles := NewStyles(newEngine)
 			handler := styles.Legend()
 			handler.ServeHTTP(rr, req)
 
 			assert.Equal(t, tt.want.statusCode, rr.Code)
+			if tt.want.contentType != "" {
+				assert.Contains(t, rr.Header().Get("Content-Type"), tt.want.contentType)
+				for _, path := range []string{"/styles?f=json", "/styles/default__netherlandsrdnewquad/metadata?f=json"} {
+					page := doGet(newEngine.Router, path)
+					require.Equal(t, http.StatusOK, page.Code)
+					assert.Contains(t, page.Body.String(), `"type": "`+tt.want.contentType+`"`)
+				}
+			}
 			for _, c := range tt.want.bodyContains {
 				assert.Contains(t, rr.Body.String(), c)
 			}

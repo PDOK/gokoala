@@ -23,8 +23,15 @@ type stylesLink struct {
 
 func TestCollectionStyleLegend(t *testing.T) {
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/resources/legend.png", r.URL.Path)
-		w.Header().Set("Content-Type", "image/png")
+		switch r.URL.Path {
+		case "/resources/legend.png":
+			w.Header().Set("Content-Type", "image/png")
+		case "/resources/landgebied.svg":
+			w.Header().Set("Content-Type", "image/svg+xml")
+		default:
+			http.NotFound(w, r)
+			return
+		}
 		_, _ = w.Write([]byte("legend"))
 	}))
 	defer remote.Close()
@@ -32,25 +39,37 @@ func TestCollectionStyleLegend(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, tt := range []struct {
-		name      string
-		resources *config.Resources
+		name        string
+		resources   *config.Resources
+		legend      string
+		contentType string
 	}{
-		{name: "local", resources: &config.Resources{Directory: new("internal/ogc/styles/testdata/resources")}},
-		{name: "remote", resources: &config.Resources{URL: &config.URL{URL: remoteURL}}},
+		{name: "local PNG", resources: &config.Resources{Directory: new("internal/ogc/styles/testdata/resources")}, legend: "legend.png", contentType: "image/png"},
+		{name: "remote PNG", resources: &config.Resources{URL: &config.URL{URL: remoteURL}}, legend: "legend.png", contentType: "image/png"},
+		{name: "local SVG", resources: &config.Resources{Directory: new("examples/resources")}, legend: "landgebied.svg", contentType: "image/svg+xml"},
+		{name: "remote SVG", resources: &config.Resources{URL: &config.URL{URL: remoteURL}}, legend: "landgebied.svg", contentType: "image/svg+xml"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newTestEngine(t, newMockWMS(t).URL)
 			e.Config.Resources = tt.resources
-			e.Config.OgcAPI.Styles.GetStyle(testStyle).Legend = new("legend.png")
+			e.Config.OgcAPI.Styles.GetStyle(testStyle).Legend = &tt.legend
 			NewMaps(e)
 
 			list := doGet(e.Router, "/collections/"+testCollection+"/styles", "application/json")
 			require.Equal(t, http.StatusOK, list.Code)
 			assert.Contains(t, list.Body.String(), "/collections/"+testCollection+"/styles/"+testStyle+"/legend")
-			assert.Contains(t, list.Body.String(), `"type": "image/png"`)
+			var body stylesResponse
+			require.NoError(t, json.Unmarshal(list.Body.Bytes(), &body))
+			require.Len(t, body.Styles, 1)
+			assert.Contains(t, body.Styles[0].Links, stylesLink{
+				Rel:   "https://www.opengis.net/def/rel/ogc/1.0/legend",
+				Type:  tt.contentType,
+				Href:  e.Config.BaseURL.String() + "/collections/" + testCollection + "/styles/" + testStyle + "/legend",
+				Title: "Legend for Test style",
+			})
 			rr := doGet(e.Router, "/collections/"+testCollection+"/styles/"+testStyle+"/legend", "")
 			require.Equal(t, http.StatusOK, rr.Code)
-			assert.Contains(t, rr.Header().Get("Content-Type"), "image/png")
+			assert.Contains(t, rr.Header().Get("Content-Type"), tt.contentType)
 			assert.Equal(t, http.StatusNotFound, doGet(e.Router, "/collections/"+testCollection+"/styles/unknown/legend", "").Code)
 			assert.Equal(t, http.StatusNotFound, doGet(e.Router, "/collections/unknown/styles/"+testStyle+"/legend", "").Code)
 			e.Config.OgcAPI.Styles.GetStyle(testStyle).Legend = nil

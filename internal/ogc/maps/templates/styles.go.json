@@ -44,10 +44,10 @@
           "title": {{ mustToRawJson (printf "%s as HTML" $style.Title) }},
           "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}/map?f=html"
         }
-        {{ if $style.Legend }}
+        {{ if $style.HasLegend }}
         ,{
           "rel": "https://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": "image/png",
+          "type": "{{ $style.LegendMediaType }}",
           "title": {{ mustToRawJson (printf "Legend for %s" $style.Title) }},
           "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}/legend"
         }

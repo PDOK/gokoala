@@ -41,10 +41,10 @@
           "title": "Style Metadata for {{ $style.ID }}",
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}__{{ get $projections (index $srs).Srs | lower }}/metadata"
         }
-        {{ if and $style.Legend (or (not $collectionStyle) $datasetStyle) }}
+        {{ if and $style.HasLegend (or (not $collectionStyle) $datasetStyle) }}
         ,{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": "image/png",
+          "type": "{{ $style.LegendMediaType }}",
           "title": "Style Legend for {{ $style.ID }}",
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}__{{ get $projections (index $srs).Srs | lower }}/legend"
         }
@@ -96,10 +96,10 @@
         }
         {{ $hasLink = true }}
         {{ end }}
-        {{ if $style.Legend }}
+        {{ if $style.HasLegend }}
         {{ if $hasLink }},{{ end }}{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": "image/png",
+          "type": "{{ $style.LegendMediaType }}",
           "title": {{ mustToRawJson (printf "Style Legend for %s" $style.ID) }},
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}/legend"
         }

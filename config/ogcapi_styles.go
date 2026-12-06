@@ -1,6 +1,10 @@
 package config
 
-import "slices"
+import (
+	"mime"
+	"path"
+	"slices"
+)
 
 // StyleProjectionDelimiter separates a style ID from a Tiles projection.
 const StyleProjectionDelimiter = "__"
@@ -62,10 +66,10 @@ type Style struct {
 	// +optional
 	Thumbnail *string `yaml:"thumbnail,omitempty" json:"thumbnail,omitempty"`
 
-	// Reference to a PNG image to offer as legend to end users.
+	// Reference to a PNG or SVG image to offer as legend to end users.
 	// The full path is constructed by appending Resources + Legend.
 	// +optional
-	Legend *string `yaml:"legend,omitempty" json:"legend,omitempty" validate:"omitempty,endswith=.png"`
+	Legend *string `yaml:"legend,omitempty" json:"legend,omitempty" validate:"omitempty,endswith=.png|endswith=.svg"`
 
 	// This style is offered in the following formats
 	Formats []StyleFormat `yaml:"formats" json:"formats" validate:"required,dive"`
@@ -77,6 +81,13 @@ func (s Style) HasFormat(format string) bool {
 
 func (s Style) HasLegend() bool {
 	return s.Legend != nil && *s.Legend != ""
+}
+
+func (s Style) LegendMediaType() string {
+	if !s.HasLegend() {
+		return ""
+	}
+	return mime.TypeByExtension(path.Ext(*s.Legend))
 }
 
 // +kubebuilder:object:generate=true

@@ -43,7 +43,7 @@ ogcApi:
           - format: sld10
       - id: landgebied
         title: Landgebied
-        legend: Landgebied.png
+        legend: landgebied.svg
         formats:
           - format: sld10
   maps:
