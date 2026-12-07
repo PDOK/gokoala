@@ -8,18 +8,20 @@
   {{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end }}
   {{ $externalStyleId := $style }}
   {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
+  {{ $stylePath := printf "/styles/%s" $externalStyleId }}
+  {{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID $style }}{{ end }}
   "links": [
         {
             "rel": "self",
             "type" : "application/json",
             "title": "Style Metadata for {{ $style }}{{ if $projection }} ({{ $projection }}){{ end }} as JSON",
-            "href": "{{ $baseUrl }}/styles/{{ $externalStyleId }}/metadata?f=json"
+            "href": "{{ $baseUrl }}{{ $stylePath }}/metadata?f=json"
         },
         {
             "rel": "alternate",
             "type" : "text/html",
             "title": "Style Metadata for {{ $style }}{{ if $projection }} ({{ $projection }}){{ end }} as HTML",
-            "href": "{{ $baseUrl }}/styles/{{ $externalStyleId }}/metadata?f=html"
+            "href": "{{ $baseUrl }}{{ $stylePath }}/metadata?f=html"
         }
         {{ if .Params.Metadata.Thumbnail }}
         ,{
@@ -29,12 +31,12 @@
             "href": "{{ $baseUrl }}/resources/{{ .Params.Metadata.Thumbnail }}"
         }
         {{ end }}
-        {{ if and .Params.Metadata.HasLegend (not $collectionOnlyStyle) }}
+        {{ if and .Params.Metadata.HasLegend (or .Params.CollectionID (not $collectionOnlyStyle)) }}
         ,{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
           "type": "{{ .Params.Metadata.LegendMediaType }}",
           "title": "Style Legend of {{ $style }}",
-          "href": "{{ $baseUrl }}/styles/{{ $externalStyleId }}/legend"
+          "href": "{{ $baseUrl }}{{ $stylePath }}/legend"
         }
         {{ end }}
   ],
@@ -80,7 +82,7 @@
         "specification": "https://www.ogc.org/standard/sld/",
         "native": true,
         "link": {
-            "href": "{{ $baseUrl }}/styles/{{ $externalStyleId }}?f=sld10",
+            "href": "{{ $baseUrl }}{{ $stylePath }}?f=sld10",
             "rel": "stylesheet",
             "type": "application/vnd.ogc.sld+xml;version=1.0"
         }

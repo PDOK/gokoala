@@ -138,6 +138,7 @@ func TestNewStyles_TilesAndMaps(t *testing.T) {
 		"internal/engine/testdata/test_theme.yaml", "", false, true)
 	require.NoError(t, err)
 	e.Config.OgcAPI.Maps = testMapsConfig()
+	e.Config.OgcAPI.Maps.Collections[0].Layers[0].Styles[0].ID = "default"
 
 	// when
 	require.NotPanics(t, func() { NewStyles(e) })
@@ -260,6 +261,7 @@ func newTestStylesEngine(t *testing.T, withTiles, withMaps bool) *engine.Engine 
 		if e.Config.OgcAPI.Styles == nil {
 			e.Config.OgcAPI.Styles = &config.OgcAPIStyles{Default: "standaard"}
 		}
+		e.Config.OgcAPI.Styles.StylesDir = "internal/ogc/styles/testdata/resources"
 		e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles,
 			config.Style{ID: "geannoteerd", Title: "Met labels", Formats: []config.StyleFormat{{Format: "sld10"}}},
 			config.Style{ID: "standaard", Title: "Standaard", Formats: []config.StyleFormat{{Format: "sld10"}}})

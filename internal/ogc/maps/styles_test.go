@@ -102,12 +102,17 @@ func TestStylesDescLinks(t *testing.T) {
 	assert.Equal(t, "Test style", stylesRes.Styles[0].Title)
 
 	var mapLinks []stylesLink
+	var styleLinks []stylesLink
 	for _, link := range stylesRes.Styles[0].Links {
 		assert.NotEqual(t, "https://www.opengis.net/def/rel/ogc/1.0/legend", link.Rel)
 		if link.Rel == relMap {
 			mapLinks = append(mapLinks, link)
 		}
+		if link.Rel == "stylesheet" || link.Rel == "describedby" {
+			styleLinks = append(styleLinks, link)
+		}
 	}
+	require.Len(t, styleLinks, 2)
 	require.NotEmpty(t, mapLinks, "style must have a link with rel %s", relMap)
 	for _, link := range mapLinks {
 		assert.Contains(t, link.Href, "/collections/"+testCollection+"/styles/"+testStyle+"/map")

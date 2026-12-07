@@ -126,6 +126,19 @@ func (o *OgcAPIMaps) IsCollectionOnlyStyle(id string) bool {
 	return o.IsCollectionStyle(id) && !o.IsDatasetStyle(id)
 }
 
+// CollectionHasStyle reports whether a collection references a style.
+func (o *OgcAPIMaps) CollectionHasStyle(collectionID, styleID string) bool {
+	if o == nil {
+		return false
+	}
+	for _, collection := range o.Collections {
+		if collection.ID == collectionID {
+			return collection.GetStyle(styleID) != nil
+		}
+	}
+	return false
+}
+
 type MapParameterLimits struct {
 	MinScaleDenominator float64
 	MaxScaleDenominator float64

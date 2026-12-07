@@ -66,7 +66,7 @@
       "title": {{ mustToRawJson $style.Title }},
       "links": [
         {{ $hasLink := false }}
-        {{ if and $.Params.HasTiles ($style.HasFormat "sld10") }}
+        {{ if and ($style.HasFormat "sld10") (or $.Params.HasTiles $datasetStyle) }}
         {
           "rel": "describedby",
           "title": {{ mustToRawJson (printf "Style Metadata for %s" $style.ID) }},
@@ -105,7 +105,7 @@
         }
         {{ $hasLink = true }}
         {{ end }}
-        {{ if and $.Params.HasTiles ($style.HasFormat "sld10") }}
+        {{ if and ($style.HasFormat "sld10") (or $.Params.HasTiles $datasetStyle) }}
         {{ if $hasLink }},{{ end }}{
           "rel": "stylesheet",
           "title": "OpenGIS Styled Layer Descriptor 1.0 Style",

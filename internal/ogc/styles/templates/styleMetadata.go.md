@@ -9,6 +9,8 @@
 {{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end -}}
 {{ $externalStyleId := $style -}}
 {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end -}}
+{{ $stylePath := printf "/styles/%s" $externalStyleId -}}
+{{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID $style }}{{ end -}}
 # {{ .Config.Title }} {{ .Params.Metadata.Title }} Metadata
 
 {{ .Params.Metadata.Description }}
@@ -31,14 +33,14 @@
     {{ if eq $styleFormat.Format "mapbox" -}}
 **Styling:** [{{ i18n "View" }} Mapbox Style]({{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}?f=mapbox)
     {{ else if eq $styleFormat.Format "sld10" -}}
-**Styling:** [{{ i18n "View" }} SLD 1.0 Style]({{ $baseUrl }}/styles/{{ $externalStyleId }}?f=sld10)
+**Styling:** [{{ i18n "View" }} SLD 1.0 Style]({{ $baseUrl }}{{ $stylePath }}?f=sld10)
     {{ end -}}
 {{- end }}
     
-{{ if and .Params.Metadata.Legend .Config.Resources (not $collectionOnlyStyle) -}}
+{{ if and .Params.Metadata.Legend .Config.Resources (or .Params.CollectionID (not $collectionOnlyStyle)) -}}
 ## {{ i18n "Legend" }}
 
-![{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}]({{ $baseUrl }}/styles/{{ $externalStyleId }}/legend)
+![{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}]({{ $baseUrl }}{{ $stylePath }}/legend)
 {{- end }}
 
 {{- end }}

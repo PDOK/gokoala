@@ -6,6 +6,8 @@
 {{ if .Params }}
 {{ $baseUrl := .Config.BaseURL }}
 {{ $viewerUrl := env "VIEWER_URL" | default "view-component" }}
+{{ $stylePath := printf "/styles/%s" .Params.ID }}
+{{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID .Params.ID }}{{ end }}
 <hgroup>
     <h1 class="title" id="title">{{ .Config.Title }} - {{ .Params.Title }}</h1>
 </hgroup>
@@ -14,7 +16,7 @@
         {{ markdown .Params.Description }}
         {{ range .Params.Formats }}
         {{ if eq .Format "mapbox" }}<p>{{ i18n "MapboxStyleText" }}</p>{{ end }}
-        {{ if eq .Format "sld10" }}<p><a href="{{ $baseUrl }}/styles/{{ $.Params.ID }}?f=sld10">SLD 1.0</a></p>{{ end }}
+        {{ if eq .Format "sld10" }}<p><a href="{{ $baseUrl }}{{ $stylePath }}?f=sld10">SLD 1.0</a></p>{{ end }}
         {{ end }}
     </div>
     {{ range .Params.Formats }}{{ if eq .Format "mapbox" }}

@@ -445,6 +445,14 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 			noPaths:   []string{"/styles/{styleId}", "/styles/{styleId}/metadata", "/styles/{styleId}/legend"},
 		},
 		{
+			name:   "Maps with Styles: collection style paths",
+			ogcAPI: gokoalaconfig.OgcAPI{Maps: maps, Styles: &gokoalaconfig.OgcAPIStyles{}},
+			wantPaths: []string{
+				"/collections/map1/styles/{styleId}",
+				"/collections/map1/styles/{styleId}/metadata",
+			},
+		},
+		{
 			name:    "No styles and no maps: no style paths",
 			ogcAPI:  gokoalaconfig.OgcAPI{},
 			noPaths: []string{"/styles", "/styles/{styleId}"},

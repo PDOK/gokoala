@@ -26,6 +26,19 @@
       "id": {{ mustToRawJson $style.ID }},
       "title": {{ mustToRawJson $style.Title }},
       "links": [
+        {{ if $style.HasFormat "sld10" }}
+        {
+          "rel": "describedby",
+          "title": {{ mustToRawJson (printf "Style Metadata for %s" $style.ID) }},
+          "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}/metadata"
+        },
+        {
+          "rel": "stylesheet",
+          "title": "OpenGIS Styled Layer Descriptor 1.0 Style",
+          "type": "application/vnd.ogc.sld+xml;version=1.0",
+          "href": "{{ $baseUrl }}/collections/{{ $collectionId }}/styles/{{ $style.ID }}?f=sld10"
+        },
+        {{ end }}
         {
           "rel": "https://www.opengis.net/def/rel/ogc/1.0/map",
           "type": "image/png",
