@@ -353,6 +353,9 @@ func TestStyles_HTML(t *testing.T) {
 		name        string
 		withTiles   bool
 		withMaps    bool
+		withDataset bool
+		withoutSLD  bool
+		withLegend  bool
 		extraStyles []config.Style
 		wantOptions []string // substrings, one per expected <option>, in order
 		notContains []string
@@ -366,7 +369,7 @@ func TestStyles_HTML(t *testing.T) {
 				`data-kind="mapbox" data-url="styles/default__webmercatorquad" data-metadata="styles/default__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad" data-viewer="tiles">Test style (WebMercatorQuad)`,
 			},
 			contains:    []string{`id="styles-viewer"`, "<app-vectortile-view"},
-			notContains: []string{`data-kind="map"`, `id="legend-row"`},
+			notContains: []string{`data-kind="map"`},
 		},
 		{
 			name:        "maps only",
@@ -374,6 +377,33 @@ func TestStyles_HTML(t *testing.T) {
 			wantOptions: []string{},
 			contains:    []string{`id="legend-row"`, `id="href-legend" href="#" aria-label="Legenda"`},
 			notContains: []string{`data-kind="mapbox"`, "data-viewer", `id="styles-viewer"`, "<app-vectortile-view"},
+		},
+		{
+			name:       "tiles with legend",
+			withTiles:  true,
+			withLegend: true,
+			wantOptions: []string{
+				`data-legend="styles/default__netherlandsrdnewquad/legend"`,
+				`data-legend="styles/default__webmercatorquad/legend"`,
+			},
+		},
+		{
+			name:        "dataset map with SLD",
+			withMaps:    true,
+			withDataset: true,
+			contains:    []string{`id="href-map" href="#">Bekijk gestijlde kaart</a>`},
+			wantOptions: []string{
+				`data-kind="map" data-map="styles/print/map?f=html" data-url="styles/print" data-metadata="styles/print/metadata" data-format="SLD 1.0" data-stylesheet="styles/print?f=sld10"`,
+			},
+		},
+		{
+			name:        "dataset map without SLD",
+			withMaps:    true,
+			withDataset: true,
+			withoutSLD:  true,
+			wantOptions: []string{
+				`data-kind="map" data-map="styles/print/map?f=html"`,
+			},
 		},
 		{
 			name:      "tiles and maps, tiles first",
@@ -392,7 +422,7 @@ func TestStyles_HTML(t *testing.T) {
 			wantOptions: []string{
 				`styles/default__netherlandsrdnewquad" data-metadata` + `="styles/default__netherlandsrdnewquad/metadata" data-format="Mapbox style" data-proj="NetherlandsRDNewQuad" data-viewer="tiles">`,
 				`styles/default__webmercatorquad" data-metadata` + `="styles/default__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad" data-viewer="tiles">`,
-				`data-kind="sld" data-url="styles/sld?f=sld10" data-metadata="styles/sld/metadata" data-format="Styled Layer Descriptor">SLD style`,
+				`data-kind="sld" data-url="styles/sld" data-metadata="styles/sld/metadata" data-format="SLD 1.0" data-stylesheet="styles/sld?f=sld10">SLD style`,
 			},
 		},
 	}
@@ -401,9 +431,19 @@ func TestStyles_HTML(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newTestStylesEngine(t, tt.withTiles, tt.withMaps)
+			if tt.withDataset {
+				addTestMapsDataset(e)
+				if tt.withoutSLD {
+					e.Config.OgcAPI.Styles.GetStyle("print").Formats = nil
+				}
+			}
 			if tt.withTiles {
 				e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles, tt.extraStyles...)
 				e.Config.OgcAPI.Styles.StylesDir = "internal/ogc/styles/testdata/resources"
+			}
+			if tt.withLegend {
+				e.Config.Resources = &config.Resources{Directory: types.PtrTo("internal/ogc/styles/testdata/resources")}
+				e.Config.OgcAPI.Styles.GetStyle("default").Legend = types.PtrTo("legend.png")
 			}
 			NewStyles(e)
 
@@ -418,6 +458,11 @@ func TestStyles_HTML(t *testing.T) {
 			require.Len(t, options, len(tt.wantOptions), "options: %v", options)
 			for i, want := range tt.wantOptions {
 				assert.Contains(t, options[i], want)
+			}
+			if tt.withoutSLD {
+				assert.NotContains(t, options[0], "data-url")
+				assert.NotContains(t, options[0], "data-format")
+				assert.NotContains(t, options[0], "data-metadata")
 			}
 			assert.NotContains(t, body, "<option value=")
 			for _, c := range tt.contains {

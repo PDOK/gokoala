@@ -28,21 +28,42 @@ ogcApi:
     supportedStyles:
       - id: default
         title: Bestuurlijke gebieden
+        description: Overzicht van de bestuurlijke indeling van Nederland in gemeenten en provincies alsmede de rijksgrens.
+        keywords:
+          - gemeentegebied
+          - provinciegebied
+          - landgebied
+        lastUpdated: "2026-12-08T12:00:00Z"
         legend: BestuurlijkeGebieden.png
         formats:
           - format: sld10
       - id: gemeentegebied
         title: Gemeentegebied
+        description: Visualisatie van gemeentegebieden en gemeentegrenzen.
+        keywords:
+          - gemeentegebied
+          - gemeentegrens
+        lastUpdated: "2026-12-08T12:00:00Z"
         legend: Gemeentegebied.png
         formats:
           - format: sld10
       - id: provinciegebied
         title: Provinciegebied
+        description: Visualisatie van provinciegebieden en provinciegrenzen.
+        keywords:
+          - provinciegebied
+          - provinciegrens
+        lastUpdated: "2026-12-08T12:00:00Z"
         legend: Provinciegebied.png
         formats:
           - format: sld10
       - id: landgebied
         title: Landgebied
+        description: Visualisatie van het landgebied en de landsgrens.
+        keywords:
+          - landgebied
+          - landsgrens
+        lastUpdated: "2026-12-08T12:00:00Z"
         legend: landgebied.svg
         formats:
           - format: sld10

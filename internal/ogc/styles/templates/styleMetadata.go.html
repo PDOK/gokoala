@@ -70,6 +70,12 @@
         {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
         {{ $stylePath := printf "/styles/%s" $externalStyleId }}
         {{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID $style }}{{ end }}
+        {{ $showLegend := and .Params.Metadata.HasLegend .Config.Resources }}
+        {{ if and $showLegend (not .Params.CollectionID) .Config.OgcAPI.Maps }}
+            {{ if or $collectionOnlyStyle (and (not .Config.OgcAPI.Tiles) (not (.Config.OgcAPI.Maps.IsDatasetStyle $style))) }}
+                {{ $showLegend = false }}
+            {{ end }}
+        {{ end }}
         {{ range $sh_index, $styleFormat := .Params.Metadata.Formats }}
             {{ if eq $styleFormat.Format "mapbox" }}
                 <tr>
@@ -92,12 +98,18 @@
             {{ end }}
             {{/* Add support for more style formats here */}}
         {{ end }}
+        {{ if $showLegend }}
+            <tr>
+                <td class="w-25 text-nowrap fw-bold">
+                    {{ i18n "Legend" }}
+                </td>
+                <td>
+                    <img src="{{ $baseUrl }}{{ $stylePath }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Title }} {{ i18n "Legend" }}"/>
+                </td>
+            </tr>
+        {{ end }}
         </tbody>
     </table>
-    {{ if and .Params.Metadata.Legend .Config.Resources (or .Params.CollectionID (not $collectionOnlyStyle)) }}
-        <h2>{{ i18n "Legend" }}</h2>
-        <img src="{{ $baseUrl }}{{ $stylePath }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}"/>
-    {{ end }}
     </div>
 
 {{ if and .Params.Metadata.Thumbnail .Config.Resources }}

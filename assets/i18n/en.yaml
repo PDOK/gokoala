@@ -42,15 +42,22 @@ ConformanceText: The conformance describes which OGC standards this API implemen
 Search: Search
 SearchText: Geocoding service to search for <i>features</i> in one or more collections based on free text, such as an address or place name.
 Collections: Collections
-CollectionsText: This API offers one or more collections that divide the dataset in various object types, which can be called separately through for instance <i>features</i> or <i>tiles</i>.
+CollectionsText: This API offers one or more collections that divide the dataset in various object types, which can be called separately through for instance <i>features</i>, <i>maps</i> or <i>tiles</i>.
 Tiles: Tiles
 TilesTextHTML: This dataset is available as vector tiles in one or multiple projections.
 TilesTextPlain: This dataset is available as vector tiles in one or multiple projections.
 WithStylesHTML: One or more <a href="styles" aria-label="Go to styles">styles</a> are also available.
 WithStylesPlain: One or more styles are also available.
+Style: Style
 Styles: Styles
-StylesText: One or more official styles as specified by the supplier. Styles are made available in the Mapbox format.
+StylesText: One or more official styles as specified by the supplier. Styles are made available in Mapbox or Styled Layer Descriptor format.
+CollectionStylesText: View the styles available for maps of this collection.
+NoCollectionStyles: No styles are available for this collection.
+StyledMap: Styled map
+ViewStyledMap: View styled map
+Metadata: Metadata
 Maps: Maps
+CollectionMapCardText: View the available map for this collection.
 MapsTextHTML: This collection is available as a map, rendered on the server as an image.
 DatasetMapsText: This dataset is available as a map in one or multiple projections.
 DatasetMapViewerText: This map is available as an image, rendered on the server.
@@ -116,6 +123,7 @@ Format: Format
 Version: Version
 Legend: Legend
 MapboxStyleText: The following legend has been automatically generated based on the Mapbox style. The actual Mapbox style is available via the JSON link above.
+SLDStyleText: The style is available as an SLD stylesheet via the SLD 1.0 link above.
 
 # Collections/Collection page
 ViewCollectionAs: View collection as

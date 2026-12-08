@@ -29,7 +29,7 @@
         <tbody>
           <tr>
             <td class="w-auto text-nowrap">
-              <label for="styles" class="col-form-label fw-bold">Style</label>
+              <label for="styles" class="col-form-label fw-bold">{{ i18n "Style" }}</label>
             </td>
             <td class="w-auto px-2">
               <select id="styles" class="form-select">
@@ -46,6 +46,7 @@
                 <option data-kind="mapbox"
                         data-url="styles/{{ $style.ID }}__{{ lower $projection }}"
                         data-metadata="styles/{{ $style.ID }}__{{ lower $projection }}/metadata"
+                        {{ if and $style.HasLegend (or (not $collectionStyle) $datasetStyle) }}data-legend="styles/{{ $style.ID }}__{{ lower $projection }}/legend"{{ end }}
                         data-format="Mapbox style"
                         data-proj="{{ $projection }}"
                         data-viewer="tiles">{{ $style.Title }} ({{ $projection }})</option>
@@ -53,14 +54,16 @@
                 {{ end }}
                 {{ if $datasetStyle }}
                 <option data-kind="map"
-                        data-url="styles/{{ $style.ID }}/map?f=html"
-                        {{ if $style.Legend }}data-legend="styles/{{ $style.ID }}/legend"{{ end }}
-                        data-format="{{ if $style.HasFormat "sld10" }}Styled Layer Descriptor{{ else }}HTML map{{ end }}">{{ $style.Title }}</option>
+                        data-map="styles/{{ $style.ID }}/map?f=html"
+                        {{ if $style.HasFormat "sld10" }}data-url="styles/{{ $style.ID }}" data-metadata="styles/{{ $style.ID }}/metadata" data-format="SLD 1.0" data-stylesheet="styles/{{ $style.ID }}?f=sld10"{{ end }}
+                        {{ if $style.HasLegend }}data-legend="styles/{{ $style.ID }}/legend"{{ end }}>{{ $style.Title }}</option>
                 {{ else if and $.Params.HasTiles (not $collectionStyle) ($style.HasFormat "sld10") }}
                 <option data-kind="sld"
-                        data-url="styles/{{ $style.ID }}?f=sld10"
+                        data-url="styles/{{ $style.ID }}"
                         data-metadata="styles/{{ $style.ID }}/metadata"
-                        data-format="Styled Layer Descriptor">{{ $style.Title }}</option>
+                        data-format="SLD 1.0"
+                        {{ if $style.HasLegend }}data-legend="styles/{{ $style.ID }}/legend"{{ end }}
+                        data-stylesheet="styles/{{ $style.ID }}?f=sld10">{{ $style.Title }}</option>
                 {{ end }}
                 {{ end }}
                 {{ end }}
@@ -68,7 +71,7 @@
             </td>
           </tr>
           {{/* Filled by the script below, based on the selected option in the dropdown */}}
-          <tr>
+          <tr id="url-row" hidden>
             <td class="w-auto text-nowrap fw-bold">
               URL
             </td>
@@ -76,13 +79,16 @@
               <a id="href-url" href="#"></a>
             </td>
           </tr>
-          <tr>
+          <tr id="format-row" hidden>
             <td class="w-auto text-nowrap fw-bold">
               {{ i18n "Format" }}
             </td>
-            <td class="w-auto px-2" id="style-format"></td>
+            <td class="w-auto px-2">
+              <span id="style-format"></span>
+              <a id="href-stylesheet" href="#" hidden></a>
+            </td>
           </tr>
-          <tr id="metadata-row">
+          <tr id="metadata-row" hidden>
             <td class="w-auto text-nowrap fw-bold">
               Metadata
             </td>
@@ -94,6 +100,15 @@
             </td>
           </tr>
           {{ if .Params.HasMaps }}
+          <tr id="map-row" hidden>
+            <td class="w-auto text-nowrap fw-bold">
+              {{ i18n "StyledMap" }}
+            </td>
+            <td class="w-auto px-2">
+              <a id="href-map" href="#">{{ i18n "ViewStyledMap" }}</a>
+            </td>
+          </tr>
+          {{ end }}
           <tr id="legend-row" hidden>
             <td class="w-auto text-nowrap fw-bold">
               {{ i18n "Legend" }}
@@ -102,7 +117,6 @@
               <a id="href-legend" href="#" aria-label="{{ i18n "Legend" }}"></a>
             </td>
           </tr>
-          {{ end }}
         </tbody>
       </table>
     </div>
@@ -129,12 +143,32 @@
       const urlHref = document.getElementById('href-url');
       const metadataHref = document.getElementById('href-metadata');
       const legendRow = document.getElementById('legend-row');
-      urlHref.textContent = '{{ $baseUrl }}/' + selected.url;
-      urlHref.setAttribute('href', selected.url);
-      document.getElementById('style-format').textContent = selected.format;
+      document.getElementById('url-row').hidden = !selected.url;
+      if (selected.url) {
+        urlHref.textContent = '{{ $baseUrl }}/' + selected.url;
+        urlHref.setAttribute('href', selected.url);
+      }
+      document.getElementById('format-row').hidden = !selected.format;
+      const stylesheetHref = document.getElementById('href-stylesheet');
+      const formatText = document.getElementById('style-format');
+      stylesheetHref.hidden = !selected.stylesheet;
+      formatText.hidden = !!selected.stylesheet;
+      if (selected.stylesheet) {
+        stylesheetHref.textContent = selected.format;
+        stylesheetHref.setAttribute('href', selected.stylesheet);
+      } else {
+        formatText.textContent = selected.format || '';
+      }
       document.getElementById('metadata-row').hidden = !selected.metadata;
       if (selected.metadata) {
         metadataHref.setAttribute('href', selected.metadata);
+      }
+      const mapRow = document.getElementById('map-row');
+      if (mapRow) {
+        mapRow.hidden = !selected.map;
+        if (selected.map) {
+          document.getElementById('href-map').setAttribute('href', selected.map);
+        }
       }
       if (legendRow) {
         if (selected.legend) {
