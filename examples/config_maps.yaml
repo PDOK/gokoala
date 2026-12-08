@@ -23,7 +23,7 @@ availableLanguages:
   - en
 ogcApi:
   styles:
-    default: unknown
+    default: default
     stylesDir: ./examples/resources
     supportedStyles:
       - id: default
