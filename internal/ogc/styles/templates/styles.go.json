@@ -108,7 +108,7 @@
         {{ if and ($style.HasFormat "sld10") (or $.Params.HasTiles $datasetStyle) }}
         {{ if $hasLink }},{{ end }}{
           "rel": "stylesheet",
-          "title": "OpenGIS Styled Layer Descriptor 1.0 Style",
+          "title": "SLD 1.0 Style",
           "type": "application/vnd.ogc.sld+xml;version=1.0",
           "href": "{{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10"
         }
