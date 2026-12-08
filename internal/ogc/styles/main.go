@@ -342,6 +342,7 @@ func renderStyle(e *engine.Engine, style config.Style, styleInstanceID string,
 	styleBreadcrumb := engine.Breadcrumb{Name: title, Path: strings.TrimPrefix(path, "/")}
 	data := &stylesMetadataTemplateData{Metadata: style, Projection: projection, CollectionID: collectionID}
 	metadataPath := path + "/metadata"
+	// Render template (metadata)
 	e.RenderTemplatesWithParams(metadataPath, data, nil,
 		engine.NewTemplateKey(templatesDir+"styleMetadata.go.json", engine.WithInstanceName(styleInstanceID)))
 	metadataBreadcrumbs := append(append([]engine.Breadcrumb{}, breadcrumbs...), styleBreadcrumb,
@@ -357,7 +358,7 @@ func renderStyle(e *engine.Engine, style config.Style, styleInstanceID string,
 		Format:       format,
 		InstanceName: styleInstanceID + "." + format,
 	}
-	// Render template (JSON)
+	// Render template (stylesheet)
 	e.RenderTemplatesWithParams(path, struct {
 		Projection     string
 		ZoomLevelRange config.ZoomLevelRange
