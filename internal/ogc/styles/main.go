@@ -185,26 +185,6 @@ func (s *Styles) CollectionStyle() http.HandlerFunc {
 	}
 }
 
-func (s *Styles) serveStyle(w http.ResponseWriter, r *http.Request, styleID, instanceName, format string) {
-	var key engine.TemplateKey
-	switch format {
-	case engine.FormatHTML, engine.FormatMarkdown:
-		key = engine.NewTemplateKey(
-			templatesDir+"style.go."+format,
-			engine.WithInstanceName(instanceName),
-			s.engine.WithNegotiatedLanguage(w, r))
-	default:
-		key = engine.TemplateKey{
-			Name:         styleID + s.engine.CN.GetStyleFormatExtension(format),
-			Directory:    s.engine.Config.OgcAPI.Styles.StylesDir,
-			Format:       format,
-			InstanceName: instanceName + "." + format,
-			Language:     s.engine.CN.NegotiateLanguage(w, r),
-		}
-	}
-	s.engine.Serve(w, r, engine.ServeTemplate(key))
-}
-
 func (s *Styles) Metadata() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		styleParam := chi.URLParam(r, "style")
@@ -224,6 +204,42 @@ func (s *Styles) CollectionMetadata() http.HandlerFunc {
 
 		s.serveMetadata(w, r, collectionID+"/"+styleID)
 	}
+}
+
+func (s *Styles) Legend() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		styleParam := chi.URLParam(r, "style")
+		_, styleID := s.resolveStyle(styleParam, nil)
+
+		maps := s.engine.Config.OgcAPI.Maps
+		style := s.engine.Config.OgcAPI.Styles.GetStyle(styleID)
+		if style == nil || !style.HasLegend() || maps.IsCollectionOnlyStyle(styleID) ||
+			(s.engine.Config.OgcAPI.Tiles == nil && !maps.IsDatasetStyle(styleParam)) {
+			engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
+			return
+		}
+		s.engine.ServeResource(w, r, *style.Legend)
+	}
+}
+
+func (s *Styles) serveStyle(w http.ResponseWriter, r *http.Request, styleID, instanceName, format string) {
+	var key engine.TemplateKey
+	switch format {
+	case engine.FormatHTML, engine.FormatMarkdown:
+		key = engine.NewTemplateKey(
+			templatesDir+"style.go."+format,
+			engine.WithInstanceName(instanceName),
+			s.engine.WithNegotiatedLanguage(w, r))
+	default:
+		key = engine.TemplateKey{
+			Name:         styleID + s.engine.CN.GetStyleFormatExtension(format),
+			Directory:    s.engine.Config.OgcAPI.Styles.StylesDir,
+			Format:       format,
+			InstanceName: instanceName + "." + format,
+			Language:     s.engine.CN.NegotiateLanguage(w, r),
+		}
+	}
+	s.engine.Serve(w, r, engine.ServeTemplate(key))
 }
 
 func (s *Styles) serveMetadata(w http.ResponseWriter, r *http.Request, instanceName string) {
@@ -247,22 +263,6 @@ func (s *Styles) hasFormat(id, format string) bool {
 		slices.ContainsFunc(s.engine.Config.OgcAPI.Styles.SupportedStyles, func(style config.Style) bool {
 			return style.ID == id && style.HasFormat(format)
 		})
-}
-
-func (s *Styles) Legend() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		styleParam := chi.URLParam(r, "style")
-		_, styleID := s.resolveStyle(styleParam, nil)
-
-		maps := s.engine.Config.OgcAPI.Maps
-		style := s.engine.Config.OgcAPI.Styles.GetStyle(styleID)
-		if style == nil || !style.HasLegend() || maps.IsCollectionOnlyStyle(styleID) ||
-			(s.engine.Config.OgcAPI.Tiles == nil && !maps.IsDatasetStyle(styleParam)) {
-			engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
-			return
-		}
-		s.engine.ServeResource(w, r, *style.Legend)
-	}
 }
 
 // resolveStyle determines whether a style needs a projection suffix.

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/PDOK/gokoala/config"
+	"github.com/PDOK/gokoala/internal/engine"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -29,7 +30,7 @@ func TestCollectionStyleLegend(t *testing.T) {
 		case "/resources/landgebied.svg":
 			w.Header().Set("Content-Type", "image/svg+xml")
 		default:
-			http.NotFound(w, r)
+			engine.RenderProblem(engine.ProblemNotFound, w)
 			return
 		}
 		_, _ = w.Write([]byte("legend"))

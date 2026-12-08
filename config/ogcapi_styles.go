@@ -75,15 +75,15 @@ type Style struct {
 	Formats []StyleFormat `yaml:"formats" json:"formats" validate:"required,dive"`
 }
 
-func (s Style) HasFormat(format string) bool {
+func (s *Style) HasFormat(format string) bool {
 	return slices.ContainsFunc(s.Formats, func(f StyleFormat) bool { return f.Format == format })
 }
 
-func (s Style) HasLegend() bool {
+func (s *Style) HasLegend() bool {
 	return s.Legend != nil && *s.Legend != ""
 }
 
-func (s Style) LegendMediaType() string {
+func (s *Style) LegendMediaType() string {
 	if !s.HasLegend() {
 		return ""
 	}
