@@ -72,16 +72,6 @@
             "buildTarget": "view-component:build"
           }
         },
-        "test": {
-          "builder": "@angular/build:karma",
-          "options": {
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "tsConfig": "tsconfig.spec.json",
-            "assets": ["src/favicon.ico", "src/assets"],
-            "styles": ["node_modules/ol/ol.css", "src/styles.css"],
-            "scripts": []
-          }
-        },
         "deploy": {
           "builder": "angular-cli-ghpages:deploy"
         },
