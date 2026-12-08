@@ -18,7 +18,7 @@ func TestMapsHTML(t *testing.T) {
 		c.Dataset = &config.MapsDataset{
 			SupportedSrs: testSupportedSrs,
 			Layers: []config.MapLayer{{Name: "dataset-layer", Styles: []config.MapStyle{
-				{ID: "dataset-style", Title: "Dataset style", StyleName: "default"},
+				{ID: "dataset-style", BackendStyleName: "default"},
 			}}},
 		}
 

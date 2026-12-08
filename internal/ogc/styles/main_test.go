@@ -138,6 +138,7 @@ func TestNewStyles_TilesAndMaps(t *testing.T) {
 		"internal/engine/testdata/test_theme.yaml", "", false, true)
 	require.NoError(t, err)
 	e.Config.OgcAPI.Maps = testMapsConfig()
+	e.Config.OgcAPI.Maps.Collections[0].Layers[0].Styles[0].ID = "default"
 
 	// when
 	require.NotPanics(t, func() { NewStyles(e) })
@@ -155,11 +156,11 @@ func TestNewStyles_TilesAndMaps(t *testing.T) {
 
 func TestStyles_JSON(t *testing.T) {
 	tests := []struct {
-		name         string
-		withTiles    bool
-		withMaps     bool
-		mapsNoStyles bool // first maps collection has no styles
-		wantIDs      []string
+		name               string
+		withTiles          bool
+		withMapsDataset    bool
+		withMapsCollection bool
+		wantIDs            []string
 	}{
 		{
 			name:      "tiles only",
@@ -167,30 +168,35 @@ func TestStyles_JSON(t *testing.T) {
 			wantIDs:   []string{"default__netherlandsrdnewquad", "default__webmercatorquad"},
 		},
 		{
-			name:     "maps only",
-			withMaps: true,
-			wantIDs:  []string{"min_gemeenten_geannoteerd", "min_province_standaard"},
+			name:               "maps collection only",
+			withMapsCollection: true,
+			wantIDs:            []string{},
 		},
 		{
-			name:      "tiles and maps",
-			withTiles: true,
-			withMaps:  true,
+			name:            "maps dataset only",
+			withMapsDataset: true,
+			wantIDs:         []string{"print"},
+		},
+		{
+			name:               "tiles and maps",
+			withTiles:          true,
+			withMapsCollection: true,
 			wantIDs: []string{
 				"default__netherlandsrdnewquad", "default__webmercatorquad",
-				"min_gemeenten_geannoteerd", "min_province_standaard",
 			},
-		},
-		{
-			name:         "tiles and maps, with a maps collection without styles",
-			withTiles:    true,
-			withMaps:     true,
-			mapsNoStyles: true,
-			wantIDs:      []string{"default__netherlandsrdnewquad", "default__webmercatorquad", "min_province_standaard"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := newTestStylesEngine(t, tt.withTiles, tt.withMaps, tt.mapsNoStyles)
+			e := newTestStylesEngine(t, tt.withTiles, tt.withMapsDataset || tt.withMapsCollection)
+			if tt.withMapsDataset {
+				addTestMapsDataset(e)
+				e.Config.OgcAPI.Styles.GetStyle("print").Legend = types.PtrTo("landgebied.svg")
+				e.Config.Resources = &config.Resources{Directory: types.PtrTo("examples/resources")}
+			}
+			if tt.withMapsDataset && !tt.withMapsCollection {
+				e.Config.OgcAPI.Maps.Collections = nil
+			}
 			NewStyles(e)
 
 			rr := doGet(e.Router, "/styles?f=json")
@@ -216,15 +222,15 @@ func TestStyles_JSON(t *testing.T) {
 				gotIDs = append(gotIDs, s.ID)
 				assert.NotEmpty(t, s.Title)
 				assert.NotEmpty(t, s.Links)
-				if strings.HasPrefix(s.ID, "min_") {
-					// maps style: map link in all three formats
-					var types, titles []string
-					for _, l := range s.Links {
-						types = append(types, l.Type)
-						titles = append(titles, l.Title)
+				if s.ID == "print" {
+					foundLegend := false
+					for _, link := range s.Links {
+						if link.Rel == "http://www.opengis.net/def/rel/ogc/1.0/legend" {
+							foundLegend = true
+							assert.Equal(t, "image/svg+xml", link.Type)
+						}
 					}
-					assert.Equal(t, []string{"image/png", "image/jpeg", "text/html", "image/svg+xml"}, types, s.ID)
-					assert.Equal(t, []string{s.Title + " as PNG", s.Title + " as JPEG", s.Title + " as HTML", "Legend for " + s.Title}, titles, s.ID)
+					assert.True(t, foundLegend)
 				}
 			}
 			assert.Equal(t, tt.wantIDs, gotIDs)
@@ -233,11 +239,16 @@ func TestStyles_JSON(t *testing.T) {
 			} else {
 				assert.Empty(t, body.Default)
 			}
+			if tt.withMapsDataset {
+				legend := doGet(e.Router, "/styles/print/legend")
+				assert.Equal(t, http.StatusOK, legend.Code)
+				assert.Contains(t, legend.Header().Get("Content-Type"), "image/svg+xml")
+			}
 		})
 	}
 }
 
-func newTestStylesEngine(t *testing.T, withTiles, withMaps, mapsNoStyles bool) *engine.Engine {
+func newTestStylesEngine(t *testing.T, withTiles, withMaps bool) *engine.Engine {
 	t.Helper()
 	e, err := engine.NewEngine("internal/ogc/styles/testdata/config_minimal_styles.yaml",
 		"internal/engine/testdata/test_theme.yaml", "", false, true)
@@ -247,31 +258,43 @@ func newTestStylesEngine(t *testing.T, withTiles, withMaps, mapsNoStyles bool) *
 		e.Config.OgcAPI.Styles = nil
 	}
 	if withMaps {
+		if e.Config.OgcAPI.Styles == nil {
+			e.Config.OgcAPI.Styles = &config.OgcAPIStyles{Default: "standaard"}
+		}
+		e.Config.OgcAPI.Styles.StylesDir = "internal/ogc/styles/testdata/resources"
+		e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles,
+			config.Style{ID: "geannoteerd", Title: "Met labels", Formats: []config.StyleFormat{{Format: "sld10"}}},
+			config.Style{ID: "standaard", Title: "Standaard", Formats: []config.StyleFormat{{Format: "sld10"}}})
 		e.Config.OgcAPI.Maps = testMapsConfig()
 		e.Config.OgcAPI.Maps.Collections = []config.MapsCollection{
 			{ID: "gemeenten", Layers: []config.MapLayer{{ID: "l", Name: "l", Styles: []config.MapStyle{
-				{ID: "geannoteerd", Title: "Met labels", StyleName: "default", LegendPath: "resources/legend.svg"},
+				{ID: "geannoteerd", BackendStyleName: "default"},
 			}}}},
 			{ID: "province", Layers: []config.MapLayer{{ID: "l", Name: "l", Styles: []config.MapStyle{
-				{ID: "standaard", Title: "Standaard", StyleName: "default", LegendPath: "resources/legend.svg"},
+				{ID: "standaard", BackendStyleName: "default"},
 			}}}},
-		}
-		if mapsNoStyles {
-			e.Config.OgcAPI.Maps.Collections[0].Layers[0].Styles = nil
 		}
 	}
 
 	return e
 }
 
+func addTestMapsDataset(e *engine.Engine) {
+	e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles,
+		config.Style{ID: "print", Title: "Print", Formats: []config.StyleFormat{{Format: "sld10"}}})
+	e.Config.OgcAPI.Maps.Dataset = &config.MapsDataset{Layers: []config.MapLayer{
+		{ID: "layer", Name: "layer", Styles: []config.MapStyle{{ID: "print", BackendStyleName: "default"}}},
+	}}
+}
+
 func TestStyles_Markdown(t *testing.T) {
 	tests := []struct {
-		name         string
-		withTiles    bool
-		withMaps     bool
-		mapsNoStyles bool
-		contains     []string
-		notContains  []string
+		name               string
+		withTiles          bool
+		withMapsDataset    bool
+		withMapsCollection bool
+		contains           []string
+		notContains        []string
 	}{
 		{
 			name:        "tiles only",
@@ -280,28 +303,34 @@ func TestStyles_Markdown(t *testing.T) {
 			notContains: []string{"min_", "/map?f="},
 		},
 		{
-			name:        "maps only",
-			withMaps:    true,
-			contains:    []string{"Available Styles", "### Met labels", "min_gemeenten_geannoteerd", "### Standaard", "min_province_standaard", "/collections/gemeenten/styles/geannoteerd/map?f=png", "/map?f=jpeg", "/map?f=html", "/collections/gemeenten/styles/geannoteerd/legend"},
-			notContains: []string{"Mapbox style"},
+			name:               "maps collection only",
+			withMapsCollection: true,
+			contains:           []string{"Available Styles"},
+			notContains:        []string{"Mapbox style", "Met labels", "Standaard"},
 		},
 		{
-			name:      "tiles and maps",
-			withTiles: true,
-			withMaps:  true,
-			contains:  []string{"Test style (WebMercatorQuad)", "### Met labels", "min_province_standaard"},
+			name:            "maps dataset only",
+			withMapsDataset: true,
+			contains:        []string{"### Print", "**Style:** print", "/styles/print/map?f=png"},
+			notContains:     []string{"Mapbox style", "Met labels", "Standaard"},
 		},
 		{
-			name:         "maps collection without styles",
-			withMaps:     true,
-			mapsNoStyles: true,
-			contains:     []string{"### Standaard"},
-			notContains:  []string{"Met labels", "min_gemeenten_geannoteerd"},
+			name:               "tiles and maps",
+			withTiles:          true,
+			withMapsCollection: true,
+			contains:           []string{"Test style (WebMercatorQuad)"},
+			notContains:        []string{"Met labels", "Standaard"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := newTestStylesEngine(t, tt.withTiles, tt.withMaps, tt.mapsNoStyles)
+			e := newTestStylesEngine(t, tt.withTiles, tt.withMapsDataset || tt.withMapsCollection)
+			if tt.withMapsDataset {
+				addTestMapsDataset(e)
+			}
+			if tt.withMapsDataset && !tt.withMapsCollection {
+				e.Config.OgcAPI.Maps.Collections = nil
+			}
 			NewStyles(e)
 
 			rr := doGet(e.Router, "/styles?f=md")
@@ -318,18 +347,19 @@ func TestStyles_Markdown(t *testing.T) {
 
 func TestStyles_HTML(t *testing.T) {
 	extraStyles := []config.Style{
-		{ID: "bare", Title: "No formats"},
+		{ID: "sld", Title: "SLD style", Formats: []config.StyleFormat{{Format: "sld10"}}},
 	}
 	tests := []struct {
-		name         string
-		withTiles    bool
-		withMaps     bool
-		withDataset  bool
-		mapsNoStyles bool
-		extraStyles  []config.Style
-		wantOptions  []string // substrings, one per expected <option>, in order
-		notContains  []string
-		contains     []string
+		name        string
+		withTiles   bool
+		withMaps    bool
+		withDataset bool
+		withoutSLD  bool
+		withLegend  bool
+		extraStyles []config.Style
+		wantOptions []string // substrings, one per expected <option>, in order
+		notContains []string
+		contains    []string
 	}{
 		{
 			name:      "tiles only",
@@ -339,33 +369,51 @@ func TestStyles_HTML(t *testing.T) {
 				`data-kind="mapbox" data-url="styles/default__webmercatorquad" data-metadata="styles/default__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad" data-viewer="tiles">Test style (WebMercatorQuad)`,
 			},
 			contains:    []string{`id="styles-viewer"`, "<app-vectortile-view"},
-			notContains: []string{`data-kind="map"`, `id="legend-row"`},
+			notContains: []string{`data-kind="map"`},
 		},
 		{
-			name:     "maps only",
-			withMaps: true,
-			wantOptions: []string{
-				`data-kind="map" data-url="collections/gemeenten/styles/geannoteerd/map" data-legend="collections/gemeenten/styles/geannoteerd/legend" data-metadata="collections/gemeenten/styles" data-format="Styled Layer Descriptor">Met labels`,
-				`data-kind="map" data-url="collections/province/styles/standaard/map" data-legend="collections/province/styles/standaard/legend" data-metadata="collections/province/styles" data-format="Styled Layer Descriptor">Standaard`,
-			},
+			name:        "maps only",
+			withMaps:    true,
+			wantOptions: []string{},
 			contains:    []string{`id="legend-row"`, `id="href-legend" href="#" aria-label="Legenda"`},
 			notContains: []string{`data-kind="mapbox"`, "data-viewer", `id="styles-viewer"`, "<app-vectortile-view"},
+		},
+		{
+			name:       "tiles with legend",
+			withTiles:  true,
+			withLegend: true,
+			wantOptions: []string{
+				`data-legend="styles/default__netherlandsrdnewquad/legend"`,
+				`data-legend="styles/default__webmercatorquad/legend"`,
+			},
+		},
+		{
+			name:        "dataset map with SLD",
+			withMaps:    true,
+			withDataset: true,
+			contains:    []string{`id="href-map" href="#">Bekijk gestijlde kaart</a>`},
+			wantOptions: []string{
+				`data-kind="map" data-map="styles/print/map?f=html" data-url="styles/print" data-metadata="styles/print/metadata" data-format="SLD 1.0" data-stylesheet="styles/print?f=sld10"`,
+			},
+		},
+		{
+			name:        "dataset map without SLD",
+			withMaps:    true,
+			withDataset: true,
+			withoutSLD:  true,
+			wantOptions: []string{
+				`data-kind="map" data-map="styles/print/map?f=html"`,
+			},
 		},
 		{
 			name:      "tiles and maps, tiles first",
 			withTiles: true,
 			withMaps:  true,
 			wantOptions: []string{
-				"Test style (NetherlandsRDNewQuad)", "Test style (WebMercatorQuad)", "Met labels", "Standaard",
+				"Test style (NetherlandsRDNewQuad)", "Test style (WebMercatorQuad)",
 			},
-			contains: []string{`id="styles-viewer"`, `id="legend-row"`, `data-legend="collections/gemeenten/styles/geannoteerd/legend"`},
-		},
-		{
-			name:         "maps collection without styles",
-			withMaps:     true,
-			mapsNoStyles: true,
-			wantOptions:  []string{`data-url="collections/province/styles/standaard/map"`},
-			notContains:  []string{"Met labels"},
+			contains:    []string{`id="styles-viewer"`, `id="legend-row"`},
+			notContains: []string{"Met labels", "Standaard"},
 		},
 		{
 			name:        "viewer only for styles that offer a mapbox format",
@@ -374,8 +422,7 @@ func TestStyles_HTML(t *testing.T) {
 			wantOptions: []string{
 				`styles/default__netherlandsrdnewquad" data-metadata` + `="styles/default__netherlandsrdnewquad/metadata" data-format="Mapbox style" data-proj="NetherlandsRDNewQuad" data-viewer="tiles">`,
 				`styles/default__webmercatorquad" data-metadata` + `="styles/default__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad" data-viewer="tiles">`,
-				`data-url="styles/bare__netherlandsrdnewquad" data-metadata="styles/bare__netherlandsrdnewquad/metadata" data-format="Mapbox style" data-proj="NetherlandsRDNewQuad">No formats`,
-				`data-url="styles/bare__webmercatorquad" data-metadata="styles/bare__webmercatorquad/metadata" data-format="Mapbox style" data-proj="WebMercatorQuad">No formats`,
+				`data-kind="sld" data-url="styles/sld" data-metadata="styles/sld/metadata" data-format="SLD 1.0" data-stylesheet="styles/sld?f=sld10">SLD style`,
 			},
 		},
 	}
@@ -383,18 +430,20 @@ func TestStyles_HTML(t *testing.T) {
 	whitespace := regexp.MustCompile(`\s+`)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := newTestStylesEngine(t, tt.withTiles, tt.withMaps, tt.mapsNoStyles)
+			e := newTestStylesEngine(t, tt.withTiles, tt.withMaps)
 			if tt.withDataset {
-				e.Config.OgcAPI.Maps.Dataset = &config.MapsDataset{
-					Styles: []config.DatasetMapStyle{{ID: "dataset-style", LegendPath: "resources/legend.svg"}},
-					Layers: []config.MapLayer{{ID: "layer", Name: "layer", Styles: []config.MapStyle{
-						{ID: "dataset-style", Title: "Dataset style", StyleName: "default"},
-					}}},
+				addTestMapsDataset(e)
+				if tt.withoutSLD {
+					e.Config.OgcAPI.Styles.GetStyle("print").Formats = nil
 				}
 			}
 			if tt.withTiles {
 				e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles, tt.extraStyles...)
 				e.Config.OgcAPI.Styles.StylesDir = "internal/ogc/styles/testdata/resources"
+			}
+			if tt.withLegend {
+				e.Config.Resources = &config.Resources{Directory: types.PtrTo("internal/ogc/styles/testdata/resources")}
+				e.Config.OgcAPI.Styles.GetStyle("default").Legend = types.PtrTo("legend.png")
 			}
 			NewStyles(e)
 
@@ -409,6 +458,11 @@ func TestStyles_HTML(t *testing.T) {
 			require.Len(t, options, len(tt.wantOptions), "options: %v", options)
 			for i, want := range tt.wantOptions {
 				assert.Contains(t, options[i], want)
+			}
+			if tt.withoutSLD {
+				assert.NotContains(t, options[0], "data-url")
+				assert.NotContains(t, options[0], "data-format")
+				assert.NotContains(t, options[0], "data-metadata")
 			}
 			assert.NotContains(t, body, "<option value=")
 			for _, c := range tt.contains {
@@ -447,7 +501,7 @@ func testMapsConfig() *config.OgcAPIMaps {
 				SupportedSrs: []config.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 				Bbox:         []string{"10000", "300000", "280000", "620000"},
 				Layers: []config.MapLayer{
-					{ID: "l1", Name: "l1", Styles: []config.MapStyle{{ID: "geannoteerd", Title: "Met labels", StyleName: "default"}}},
+					{ID: "l1", Name: "l1", Styles: []config.MapStyle{{ID: "geannoteerd", BackendStyleName: "default"}}},
 				},
 			},
 		},
@@ -643,10 +697,12 @@ func TestStyles_Legend(t *testing.T) {
 		configFile string
 		url        string
 		style      string
+		legend     string
 	}
 	type want struct {
 		bodyContains []string
 		statusCode   int
+		contentType  string
 	}
 	tests := []struct {
 		name   string
@@ -654,14 +710,28 @@ func TestStyles_Legend(t *testing.T) {
 		want   want
 	}{
 		{
-			name: "with legend",
+			name: "with PNG legend",
 			fields: fields{
 				configFile: "internal/ogc/styles/testdata/config_legend.yaml",
 				url:        "http://localhost:8080/styles/default__netherlandsrdnewquad/legend",
 				style:      "default__netherlandsrdnewquad",
 			},
 			want: want{
-				statusCode: http.StatusOK,
+				statusCode:  http.StatusOK,
+				contentType: "image/png",
+			},
+		},
+		{
+			name: "with SVG legend",
+			fields: fields{
+				configFile: "internal/ogc/styles/testdata/config_legend.yaml",
+				url:        "http://localhost:8080/styles/default__netherlandsrdnewquad/legend",
+				style:      "default__netherlandsrdnewquad",
+				legend:     "landgebied.svg",
+			},
+			want: want{
+				statusCode:  http.StatusOK,
+				contentType: "image/svg+xml",
 			},
 		},
 		{
@@ -688,11 +758,23 @@ func TestStyles_Legend(t *testing.T) {
 
 			newEngine, err := engine.NewEngine(tt.fields.configFile, "internal/engine/testdata/test_theme.yaml", "", false, true)
 			require.NoError(t, err)
+			if tt.fields.legend != "" {
+				newEngine.Config.OgcAPI.Styles.GetStyle("default").Legend = &tt.fields.legend
+				newEngine.Config.Resources.Directory = types.PtrTo("examples/resources")
+			}
 			styles := NewStyles(newEngine)
 			handler := styles.Legend()
 			handler.ServeHTTP(rr, req)
 
 			assert.Equal(t, tt.want.statusCode, rr.Code)
+			if tt.want.contentType != "" {
+				assert.Contains(t, rr.Header().Get("Content-Type"), tt.want.contentType)
+				for _, path := range []string{"/styles?f=json", "/styles/default__netherlandsrdnewquad/metadata?f=json"} {
+					page := doGet(newEngine.Router, path)
+					require.Equal(t, http.StatusOK, page.Code)
+					assert.Contains(t, page.Body.String(), `"type": "`+tt.want.contentType+`"`)
+				}
+			}
 			for _, c := range tt.want.bodyContains {
 				assert.Contains(t, rr.Body.String(), c)
 			}

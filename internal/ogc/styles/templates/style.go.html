@@ -2,28 +2,72 @@
 {{ define "head" }}
     <link rel="stylesheet" type="text/css" href="{{ env "VIEWER_URL" | default "view-component" }}/styles.css">
 {{ end }}
+{{ define "alternate-json" }}
+    {{ $fullURL := .Config.BaseURL }}
+    {{ if .Breadcrumbs }}{{ $fullURL = printf "%s/%s" .Config.BaseURL (last .Breadcrumbs).Path }}{{ end }}
+    {{ range .Params.Formats }}
+        {{ if eq .Format "mapbox" }}
+        <link rel="alternate" type="application/json" href="{{ $fullURL }}?f=json">
+        {{ else if eq .Format "sld10" }}
+        <link rel="alternate" type="application/vnd.ogc.sld+xml;version=1.0" href="{{ $fullURL }}?f=sld10">
+        {{ end }}
+    {{ end }}
+{{ end }}
+{{ define "output-formats" }}
+    {{ $path := "" }}
+    {{ if .Breadcrumbs }}{{ $path = (last .Breadcrumbs).Path }}{{ end }}
+    {{ range .Params.Formats }}
+        {{ if eq .Format "mapbox" }}
+        <li class="breadcrumb-item"><a href="{{ $path }}{{ $.QueryString "json" }}" target="_blank"
+                                       aria-label="{{ i18n "SwitchFormat" }} JSON" id="format-json">JSON</a></li>
+        {{ else if eq .Format "sld10" }}
+        <li class="breadcrumb-item"><a href="{{ $path }}{{ $.QueryString "sld10" }}" target="_blank"
+                                       aria-label="{{ i18n "SwitchFormat" }} SLD 1.0" id="format-sld10">SLD 1.0</a></li>
+        {{ end }}
+    {{ end }}
+{{ end }}
 {{ define "content" }}
 {{ if .Params }}
 {{ $baseUrl := .Config.BaseURL }}
 {{ $viewerUrl := env "VIEWER_URL" | default "view-component" }}
+{{ $stylePath := printf "/styles/%s" .Params.ID }}
+{{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID .Params.ID }}{{ end }}
+{{ $showLegend := and .Params.HasLegend .Config.Resources }}
+{{ if and $showLegend (not .Params.CollectionID) .Config.OgcAPI.Maps }}
+    {{ if or (.Config.OgcAPI.Maps.IsCollectionOnlyStyle .Params.ID) (and (not .Config.OgcAPI.Tiles) (not (.Config.OgcAPI.Maps.IsDatasetStyle .Params.ID))) }}
+        {{ $showLegend = false }}
+    {{ end }}
+{{ end }}
 <hgroup>
     <h1 class="title" id="title">{{ .Config.Title }} - {{ .Params.Title }}</h1>
 </hgroup>
 <div class="row py-3">
     <div class="col-md-12">
         {{ markdown .Params.Description }}
-        <p>
-            {{ i18n "MapboxStyleText" }}
-        </p>
+        {{ range .Params.Formats }}
+        {{ if eq .Format "mapbox" }}<p>{{ i18n "MapboxStyleText" }}</p>{{ end }}
+        {{ if eq .Format "sld10" }}<p>{{ i18n "SLDStyleText" }}</p>{{ end }}
+        {{ end }}
     </div>
+    {{ range .Params.Formats }}{{ if eq .Format "mapbox" }}
     <div class="col-md-6">
         <script type="module" src="{{ $viewerUrl }}/polyfills.js"></script>
         <script type="module" src="{{ $viewerUrl }}/main.js"></script>
         <app-legend-view id="style-legend-view" class="card"
-                         style-url="{{ $baseUrl }}/styles/{{ .Params.ID }}?f=mapbox">
+                         style-url="{{ $baseUrl }}/styles/{{ $.Params.ID }}?f=mapbox">
         </app-legend-view>
         <noscript>Enable Javascript to display style legend</noscript>
     </div>
+    {{ end }}{{ end }}
+    {{ range .Params.Formats }}{{ if and (eq .Format "sld10") $showLegend }}
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <img src="{{ $baseUrl }}{{ $stylePath }}/legend" class="img-fluid" alt="{{ i18n "Legend" }}"/>
+            </div>
+        </div>
+    </div>
+    {{ end }}{{ end }}
 </div>
 {{end}}
 {{end}}

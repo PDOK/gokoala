@@ -1,6 +1,7 @@
 package maps
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/PDOK/gokoala/config"
@@ -16,15 +17,19 @@ const (
 
 type stylesPage struct {
 	Collection config.MapsCollection
-	Styles     []config.MapStyle
+	Styles     []config.Style
 }
 
 func renderStyles(e *engine.Engine, collections map[string]config.MapsCollection) {
 	for _, collection := range collections {
 		path := geospatial.CollectionsPath + "/" + collection.ID + stylesCrumb
-		page := &stylesPage{
-			Collection: collection,
-			Styles:     collection.GetStyles(),
+		page := &stylesPage{Collection: collection}
+		for _, ref := range collection.GetStyles() {
+			style := e.Config.OgcAPI.Styles.GetStyle(ref.ID)
+			if style == nil {
+				log.Fatalf("style %q for maps collection %q is not configured in ogcApi.styles", ref.ID, collection.ID)
+			}
+			page.Styles = append(page.Styles, *style)
 		}
 		instanceName := engine.WithInstanceName(collection.ID)
 

@@ -155,7 +155,7 @@ func Test_newOpenAPI(t *testing.T) {
 								{
 									ID: "map1",
 									Layers: []gokoalaconfig.MapLayer{
-										{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", Title: "Style 1", StyleName: "default"}}},
+										{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", BackendStyleName: "default"}}},
 									},
 									SupportedSrs: []gokoalaconfig.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 								},
@@ -420,7 +420,7 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 		},
 		Collections: []gokoalaconfig.MapsCollection{{
 			ID:           "map1",
-			Layers:       []gokoalaconfig.MapLayer{{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", Title: "Style 1", StyleName: "default"}}}},
+			Layers:       []gokoalaconfig.MapLayer{{ID: "layer1", Name: "layer1", Styles: []gokoalaconfig.MapStyle{{ID: "style1", BackendStyleName: "default"}}}},
 			SupportedSrs: []gokoalaconfig.MapsSupportedSrs{{Srs: "EPSG:28992"}},
 		}},
 	}
@@ -443,6 +443,14 @@ func Test_newOpenAPI_stylesPaths(t *testing.T) {
 			ogcAPI:    gokoalaconfig.OgcAPI{Maps: maps},
 			wantPaths: []string{"/styles"},
 			noPaths:   []string{"/styles/{styleId}", "/styles/{styleId}/metadata", "/styles/{styleId}/legend"},
+		},
+		{
+			name:   "Maps with Styles: collection style paths",
+			ogcAPI: gokoalaconfig.OgcAPI{Maps: maps, Styles: &gokoalaconfig.OgcAPIStyles{}},
+			wantPaths: []string{
+				"/collections/map1/styles/{styleId}",
+				"/collections/map1/styles/{styleId}/metadata",
+			},
 		},
 		{
 			name:    "No styles and no maps: no style paths",

@@ -22,6 +22,51 @@ availableLanguages:
   - nl
   - en
 ogcApi:
+  styles:
+    default: default
+    stylesDir: ./examples/resources
+    supportedStyles:
+      - id: default
+        title: Bestuurlijke gebieden
+        description: Overzicht van de bestuurlijke indeling van Nederland in gemeenten en provincies alsmede de rijksgrens.
+        keywords:
+          - gemeentegebied
+          - provinciegebied
+          - landgebied
+        lastUpdated: "2026-12-08T12:00:00Z"
+        legend: BestuurlijkeGebieden.png
+        formats:
+          - format: sld10
+      - id: gemeentegebied
+        title: Gemeentegebied
+        description: Visualisatie van gemeentegebieden en gemeentegrenzen.
+        keywords:
+          - gemeentegebied
+          - gemeentegrens
+        lastUpdated: "2026-12-08T12:00:00Z"
+        legend: Gemeentegebied.png
+        formats:
+          - format: sld10
+      - id: provinciegebied
+        title: Provinciegebied
+        description: Visualisatie van provinciegebieden en provinciegrenzen.
+        keywords:
+          - provinciegebied
+          - provinciegrens
+        lastUpdated: "2026-12-08T12:00:00Z"
+        legend: Provinciegebied.png
+        formats:
+          - format: sld10
+      - id: landgebied
+        title: Landgebied
+        description: Visualisatie van het landgebied en de landsgrens.
+        keywords:
+          - landgebied
+          - landsgrens
+        lastUpdated: "2026-12-08T12:00:00Z"
+        legend: landgebied.svg
+        formats:
+          - format: sld10
   maps:
     basemap: BRT
     backend:
@@ -43,9 +88,6 @@ ogcApi:
       height: 600
       bbox: ["-90000", "300000", "390000", "660000"]
     dataset:
-      styles:
-        - id: default
-          legendPath: ./examples/resources/BestuurlijkeGebieden.png
       extent:
         # If omitted, srs defaults to CRS84.
         srs: EPSG:4326
@@ -66,25 +108,19 @@ ogcApi:
           title: Gemeentegebied
           styles:
             - id: default
-              title: Bestuurlijke gebieden
-              styleName: Gemeentegebied
-              legendPath: ./examples/resources/Gemeentegebied.png
+              backendStyleName: Gemeentegebied
         - id: provinciegebied
           name: Provinciegebied
           title: Provinciegebied
           styles:
             - id: default
-              title: Bestuurlijke gebieden
-              styleName: Provinciegebied
-              legendPath: ./examples/resources/Provinciegebied.png
+              backendStyleName: Provinciegebied
         - id: landgebied
           name: Landgebied
           title: Landgebied
           styles:
             - id: default
-              title: Bestuurlijke gebieden
-              styleName: Landgebied
-              legendPath: ./examples/resources/Landgebied.png
+              backendStyleName: Landgebied
     collections:
       - id: gemeentegebied
         metadata:
@@ -109,11 +145,9 @@ ogcApi:
             name: Gemeentegebied
             title: Gemeentegebied
             styles:
-              - id: default
-                title: Gemeentegebied
+              - id: gemeentegebied
                 # style name as advertised by the backend service
-                styleName: Gemeentegebied
-                legendPath: ./examples/resources/Gemeentegebied.png # demo image
+                backendStyleName: Gemeentegebied
       - id: provinciegebied
         metadata:
           title: Provinciegebied
@@ -137,11 +171,9 @@ ogcApi:
             name: Provinciegebied
             title: Provinciegebied
             styles:
-              - id: default
-                title: Provinciegebied
+              - id: provinciegebied
                 # style name as advertised by the backend service
-                styleName: Provinciegebied
-                legendPath: ./examples/resources/Provinciegebied.png # demo image
+                backendStyleName: Provinciegebied
       - id: landgebied
         metadata:
           title: Landgebied
@@ -165,8 +197,6 @@ ogcApi:
             name: Landgebied
             title: Landgebied
             styles:
-              - id: default
-                title: Landgebied
+              - id: landgebied
                 # style name as advertised by the backend service
-                styleName: Landgebied
-                legendPath: ./examples/resources/Landgebied.png # demo image
+                backendStyleName: Landgebied

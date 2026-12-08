@@ -266,7 +266,22 @@
                         <a href="{{ .Config.BaseURL }}/collections/{{ .Params.Collection.ID }}/map" aria-label="{{ i18n "Browse" }} Maps"> Maps </a>
                     </h2>
                     <div class="card-body">
-                        A new implementation of the WMS
+                        {{ i18n "CollectionMapCardText" }}
+                    </div>
+                </div>
+            </div>
+        {{ end }}
+    {{ end }}
+
+    {{ if and .Config.OgcAPI.Styles .Config.OgcAPI.Maps .Config.OgcAPI.Maps.Collections }}
+        {{ if .Config.OgcAPI.Maps.Collections.ContainsID .Params.Collection.ID }}
+            <div class="col-md-4 col-sm-12">
+                <div class="card h-100">
+                    <h2 class="card-header h5">
+                        <a href="{{ .Config.BaseURL }}/collections/{{ .Params.Collection.ID }}/styles?f=html" aria-label="{{ i18n "GoTo" }} {{ i18n "Styles" }}">{{ i18n "Styles" }}</a>
+                    </h2>
+                    <div class="card-body">
+                        <p>{{ i18n "CollectionStylesText" }}</p>
                     </div>
                 </div>
             </div>

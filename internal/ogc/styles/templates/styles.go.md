@@ -9,9 +9,14 @@
 
 ## Available Styles
 
-{{ if .Params.HasTiles -}}
+{{ if .Config.OgcAPI.Styles -}}
 {{ $projections := .Params.AllProjections -}}
 {{ range $style := .Config.OgcAPI.Styles.SupportedStyles -}}
+{{ $datasetStyle := false -}}
+{{ $collectionStyle := false -}}
+{{ if $.Params.HasMaps }}{{ $datasetStyle = $.Config.OgcAPI.Maps.IsDatasetStyle $style.ID }}{{ end -}}
+{{ if $.Params.HasMaps }}{{ $collectionStyle = $.Config.OgcAPI.Maps.IsCollectionStyle $style.ID }}{{ end -}}
+{{ if and $.Params.HasTiles ($style.HasFormat "mapbox") -}}
 {{ range $srs := $.Params.SupportedProjections -}}
 {{ $projection := get $projections (index $srs).Srs -}}
 ### {{ $style.Title }} ({{ $projection }})
@@ -22,25 +27,20 @@
 
 {{ end -}}
 {{ end -}}
-{{ end -}}
-{{ if .Params.HasMaps -}}
-{{ if .Config.OgcAPI.Maps.Dataset -}}
-{{ range $style := .Config.OgcAPI.Maps.Dataset.GetStyles -}}
+{{ if $datasetStyle -}}
 ### {{ $style.Title }}
 
 - **Style:** {{ $style.ID }}
 - **Map:** [PNG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=png), [JPEG]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=jpeg), [HTML]({{ $baseUrl }}/styles/{{ $style.ID }}/map?f=html)
+{{ if $style.Legend -}}
 - **{{ i18n "Legend" }}:** [{{ i18n "Legend" }}]({{ $baseUrl }}/styles/{{ $style.ID }}/legend)
-
-{{ end -}}
-{{ end -}}
-{{ range $coll := .Config.OgcAPI.Maps.Collections -}}
-{{ range $style := $coll.GetStyles -}}
+{{ end }}
+{{ else if and $.Params.HasTiles (not $collectionStyle) ($style.HasFormat "sld10") -}}
 ### {{ $style.Title }}
 
-- **Style:** {{ $.Config.MapsStyleID $coll.ID $style.ID }}
-- **Map:** [PNG]({{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map?f=png), [JPEG]({{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map?f=jpeg), [HTML]({{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/map?f=html)
-- **{{ i18n "Legend" }}:** [{{ i18n "Legend" }}]({{ $baseUrl }}/collections/{{ $coll.ID }}/styles/{{ $style.ID }}/legend)
+- **Style:** [{{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10]({{ $baseUrl }}/styles/{{ $style.ID }}?f=sld10)
+- **Format:** SLD 1.0
+- **Metadata:** [{{ i18n "StyleMetadata" }}]({{ $baseUrl }}/styles/{{ $style.ID }}/metadata)
 
 {{ end -}}
 {{ end -}}
