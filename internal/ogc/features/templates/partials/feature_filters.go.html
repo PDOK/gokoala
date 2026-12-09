@@ -2,13 +2,13 @@
     {{ $cfg := .Config }}
     <form id="form">
         <ul class="nav nav-tabs mb-3" role="tablist">
-            <li class="nav-item" role="presentation">
+            <li class="nav-item" role="none">
                 <button class="nav-link active" id="fields-tab" data-bs-toggle="tab" data-bs-target="#fields-pane"
                         type="button" role="tab" aria-controls="fields-pane"
                         aria-selected="true">{{ i18n "Fields" }}</button>
             </li>
             {{ if .Params.CQLEnabled }}
-                <li class="nav-item" role="presentation">
+                <li class="nav-item" role="none">
                     <button class="nav-link" id="cql-tab" data-bs-toggle="tab" data-bs-target="#cql-pane"
                             type="button" role="tab" aria-controls="cql-pane" aria-selected="false">CQL
                     </button>
