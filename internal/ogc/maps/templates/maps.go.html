@@ -108,6 +108,10 @@
         background-map="{{ .Config.OgcAPI.Maps.Basemap }}"
         transparent="{{ .Params.Transparent }}"
         mm-per-pixel="{{ .Params.MMPerPixel }}"
+        min-scale-denominator="{{ .Config.OgcAPI.Maps.Limits.MinScaleDenominator }}"
+        max-scale-denominator="{{ .Config.OgcAPI.Maps.Limits.MaxScaleDenominator }}"
+        below-min-scale-message="{{ i18n "ScaleBelowMin" }} (1 : {{ .Config.OgcAPI.Maps.Limits.MinScaleDenominator }})"
+        above-max-scale-message="{{ i18n "ScaleAboveMax" }} (1 : {{ .Config.OgcAPI.Maps.Limits.MaxScaleDenominator }})"
         bbox="{{ .Params.Bbox }}">
       </app-maps-view>
       <script type="module">

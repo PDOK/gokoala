@@ -163,6 +163,8 @@ ShowExample: Show example
 Filters: Filters
 Style: Style
 DefaultStyle: Default
+ScaleBelowMin: Zoomed in beyond the minimum scale
+ScaleAboveMax: Zoomed out beyond the maximum scale
 MMPerPixel: mm/pixel
 OutputFormat: Format
 Transparent: Transparent

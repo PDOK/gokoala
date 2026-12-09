@@ -162,6 +162,8 @@ ShowExample: Toon voorbeeld
 Filters: Filters
 Style: Stijl
 DefaultStyle: Standaard
+ScaleBelowMin: Verder ingezoomd dan de minimale schaal
+ScaleAboveMax: Verder uitgezoomd dan de maximale schaal
 MMPerPixel: mm/pixel
 OutputFormat: Formaat
 Transparent: Transparant

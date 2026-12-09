@@ -8,6 +8,7 @@ import {
   OnChanges,
   OnDestroy,
   inject,
+  signal,
   numberAttribute,
 } from '@angular/core'
 import { NGXLogger } from 'ngx-logger'
@@ -15,7 +16,15 @@ import { Map as OLMap, View } from 'ol'
 import { defaults as defaultControls } from 'ol/control'
 import { Extent } from 'ol/extent'
 import ImageLayer from 'ol/layer/Image'
-import { addCoordinateTransforms, addEquivalentProjections, equivalent, get as getProjection, getTransform, Projection } from 'ol/proj'
+import {
+  addCoordinateTransforms,
+  addEquivalentProjections,
+  equivalent,
+  get as getProjection,
+  getPointResolution,
+  getTransform,
+  Projection,
+} from 'ol/proj'
 import OGCMapSource from 'ol/source/OGCMap'
 import { getRijksdriehoek, initProj4WithTilesDefaults } from '../shared/model/map-projection'
 import { NgChanges } from '../vectortile-view/vectortile-view.component'
@@ -27,6 +36,7 @@ const EPSG_PREFIX = 'EPSG:'
 const EPSG_URI_PREFIX = 'http://www.opengis.net/def/crs/EPSG/0/'
 const CRS84_URI = 'http://www.opengis.net/def/crs/OGC/1.3/CRS84'
 const RD_NEW_SRID = '28992'
+const DEFAULT_MM_PER_PIXEL = 0.28
 
 @Component({
   selector: 'app-maps-view',
@@ -47,6 +57,11 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input({ transform: booleanAttribute }) transparent = true
   @Input({ transform: booleanAttribute }) showBackground = true
   @Input({ transform: (value: unknown) => numberAttribute(value, undefined) }) mmPerPixel: number | undefined
+  @Input({ transform: (value: unknown) => numberAttribute(value, undefined) }) minScaleDenominator: number | undefined
+  @Input({ transform: (value: unknown) => numberAttribute(value, undefined) }) maxScaleDenominator: number | undefined
+  @Input() belowMinScaleMessage = 'Zoomed in beyond the minimum scale'
+  @Input() aboveMaxScaleMessage = 'Zoomed out beyond the maximum scale'
+  readonly scaleWarning = signal<string | undefined>(undefined)
   map = new OLMap({
     controls: defaultControls(),
   })
@@ -66,6 +81,15 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
     ) {
       // only the layers change, keep the current view so the user stays where they are
       this.updateLayers()
+    }
+    if (
+      changes.mmPerPixel ||
+      changes.minScaleDenominator ||
+      changes.maxScaleDenominator ||
+      changes.belowMinScaleMessage ||
+      changes.aboveMaxScaleMessage
+    ) {
+      this.updateScaleWarning()
     }
   }
 
@@ -101,21 +125,40 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
       enableRotation: false,
     })
     this.map.setView(view)
+    view.on('change:resolution', () => this.updateScaleWarning())
     const bbox = this.parseBbox(this.bbox)
     const extent = bbox && projection.getAxisOrientation().startsWith('ne') ? [bbox[1], bbox[0], bbox[3], bbox[2]] : bbox
     const initialExtent = extent ?? projection.getExtent()
     if (initialExtent) {
       view.fit(initialExtent, { size: this.map.getSize() })
     }
+    this.updateScaleWarning()
   }
 
-  /** Replaces the layers without touching the view. */
+  private updateScaleWarning() {
+    const view = this.map.getView()
+    const resolution = view.getResolution()
+    const center = view.getCenter()
+    if (!this._projection || !resolution || !center) {
+      this.scaleWarning.set(undefined)
+      return
+    }
+    const metersPerPixel = getPointResolution(view.getProjection(), resolution, center, 'm')
+    const scaleDenominator = Math.round((metersPerPixel * 1000) / (this.mmPerPixel ?? DEFAULT_MM_PER_PIXEL))
+    if (this.minScaleDenominator !== undefined && scaleDenominator < this.minScaleDenominator) {
+      this.scaleWarning.set(`${this.belowMinScaleMessage} (1 : ${scaleDenominator})`)
+    } else if (this.maxScaleDenominator !== undefined && scaleDenominator > this.maxScaleDenominator) {
+      this.scaleWarning.set(`${this.aboveMaxScaleMessage} (1 : ${scaleDenominator})`)
+    } else {
+      this.scaleWarning.set(undefined)
+    }
+  }
+
   private updateLayers() {
     if (!this._viewInitialized) {
       return
     }
     if (!this._projection) {
-      // nothing was initialized yet, e.g. because map-url was missing earlier
       this.initialize()
       return
     }
