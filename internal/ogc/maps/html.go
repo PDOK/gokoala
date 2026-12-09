@@ -36,6 +36,11 @@ type htmlMaps struct {
 	engine *engine.Engine
 }
 
+type styleOption struct {
+	ID    string
+	Title string
+}
+
 type mapsPage struct {
 	Dataset      bool
 	CollectionID string
@@ -49,6 +54,8 @@ type mapsPage struct {
 
 	MinMMPerPixel float64
 	MaxMMPerPixel float64
+
+	Styles []styleOption
 }
 
 // newHTMLMaps render the requested as HTML or Markdown
@@ -81,6 +88,7 @@ func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, 
 		breadcrumbs, pageContent = hm.toViewerPage(collection, style, request.resolved.crs, request.resolved.bbox)
 	}
 	pageContent.Transparent = request.transparent
+	pageContent.Styles = hm.styleOptions(request.mapType, collection)
 	pageContent.MMPerPixel = request.resolved.mmPerPixel
 	if limits, err := hm.engine.Config.OgcAPI.Maps.Limits.ParameterLimits(); err == nil {
 		pageContent.MinMMPerPixel = limits.MinMMPerPixel
@@ -90,6 +98,25 @@ func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, 
 	hm.engine.RenderAndServe(w, r,
 		engine.ExpandTemplateKey(mapsByFormat[format], hm.engine.CN.NegotiateLanguage(w, r)),
 		pageContent, breadcrumbs, nil)
+}
+
+// styleOptions returns the styles a user can switch between, nothing when there's no real choice.
+func (hm *htmlMaps) styleOptions(mapType MapType, collection config.MapsCollection) []styleOption {
+	var styles []config.MapStyle
+	if mapType == DatasetMap {
+		styles = hm.engine.Config.OgcAPI.Maps.Dataset.GetStyles()
+	} else {
+		styles = collection.GetStyles()
+	}
+	if len(styles) < 2 {
+		return nil
+	}
+	options := make([]styleOption, 0, len(styles))
+	for _, style := range styles {
+		options = append(options, styleOption{ID: style.ID, Title: style.Title})
+	}
+
+	return options
 }
 
 func (hm *htmlMaps) toViewerPage(collection config.MapsCollection, style *config.MapStyle,

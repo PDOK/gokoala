@@ -42,6 +42,20 @@
             <div class="tab-content">
               <div class="tab-pane fade show active" id="fields-pane" role="tabpanel" aria-labelledby="fields-tab"
                    tabindex="0">
+                {{ if .Params.Styles }}
+                <!-- style -->
+                <div class="row mb-2">
+                  <label for="style-select" class="col-sm-4 col-form-label">{{ i18n "Style" }}</label>
+                  <div class="col-sm-8">
+                    <select id="style-select" name="style" class="form-select">
+                      <option value=""{{ if not .Params.StyleID }} selected{{ end }}>{{ i18n "DefaultStyle" }}</option>
+                      {{ range $style := .Params.Styles }}
+                        <option value="{{ $style.ID }}"{{ if eq $style.ID $.Params.StyleID }} selected{{ end }}>{{ $style.Title }}</option>
+                      {{ end }}
+                    </select>
+                  </div>
+                </div>
+                {{ end }}
                 <!-- mm per pixel -->
                 <div class="row mb-2">
                   <label for="mm-per-pixel" class="col-sm-4 col-form-label">{{ i18n "MMPerPixel" }}</label>
@@ -98,6 +112,18 @@
       </app-maps-view>
       <script type="module">
         const viewer = document.getElementById('mapsviewer')
+        const mapUrl = viewer.getAttribute('map-url')
+        {{- /* the map URL of the selected style is the map URL without style, with the style inserted before /map */}}
+        const mapUrlBase = mapUrl.replace(/(\/styles\/[^/]+)?\/map$/, '')
+        document.getElementById('style-select')?.addEventListener('change', (event) => {
+          const styleId = event.target.value
+          const suffix = (styleId ? '/styles/' + encodeURIComponent(styleId) : '') + '/map'
+          viewer.setAttribute('map-url', mapUrlBase + suffix)
+          // the style is part of the page path, keep the URL in sync without reloading the page
+          const url = new URL(window.location.href)
+          url.pathname = url.pathname.replace(/(\/styles\/[^/]+)?\/map\/?$/, suffix)
+          window.history.replaceState({}, '', url)
+        })
         const transparentInput = document.getElementById('transparent')
         let transparentChoice = transparentInput.checked
         document.getElementById('format-select').addEventListener('change', (event) => {

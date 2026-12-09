@@ -118,3 +118,24 @@ func TestMapsHTML(t *testing.T) {
 		})
 	}
 }
+
+func TestMapsHTMLStyleSwitcher(t *testing.T) {
+	t.Run("single style has no switcher", func(t *testing.T) {
+		router := newTestRouter(t, newMockWMS(t).URL, nil)
+		body := doGet(router, "/collections/"+testCollection+"/map?f=html", "text/html").Body.String()
+
+		assert.NotContains(t, body, `id="style-select"`)
+	})
+
+	t.Run("multiple styles", func(t *testing.T) {
+		router := newTestRouter(t, newMockWMS(t).URL, func(c *config.OgcAPIMaps) {
+			layer := &c.Collections[0].Layers[0]
+			layer.Styles = append(layer.Styles, config.MapStyle{ID: "other-style", Title: "Other style", StyleName: "other"})
+		})
+		body := doGet(router, "/collections/"+testCollection+"/styles/other-style/map?f=html", "text/html").Body.String()
+
+		assert.Contains(t, body, `id="style-select"`)
+		assert.Contains(t, body, `<option value="`+testStyle+`">Test style</option>`)
+		assert.Contains(t, body, `<option value="other-style" selected>Other style</option>`)
+	})
+}

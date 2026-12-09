@@ -51,19 +51,21 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
     controls: defaultControls(),
   })
   private _viewInitialized = false
+  private _projection: Projection | undefined
 
   ngOnChanges(changes: NgChanges<MapsViewComponent>) {
-    if (
+    if (changes.crs || changes.bbox) {
+      this.initialize()
+    } else if (
       changes.mapUrl ||
-      changes.crs ||
-      changes.bbox ||
       changes.format ||
       changes.transparent ||
       changes.mmPerPixel ||
       changes.backgroundMap ||
       changes.showBackground
     ) {
-      this.initialize()
+      // only the layers change, keep the current view so the user stays where they are
+      this.updateLayers()
     }
   }
 
@@ -86,25 +88,13 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
       this.logger.error('No map-url was provided')
       return
     }
-    this.map.getLayers().clear()
     const projection = this.getMapProjection(this.crs)
     if (!projection) {
       this.logger.error(`CRS ${this.crs} is not supported by the map viewer.`)
       return
     }
-
-    this.loadBackground(projection)
-    this.map.addLayer(
-      new ImageLayer({
-        source: new OGCMapSource({
-          url: this.mapUrl,
-          projection: projection,
-          params: { f: this.format, transparent: this.transparent, ...(this.mmPerPixel ? { 'mm-per-pixel': this.mmPerPixel } : {}) },
-          hidpi: false,
-          ratio: 1,
-        }),
-      })
-    )
+    this._projection = projection
+    this.setLayers(projection)
 
     const view = new View({
       projection: projection,
@@ -117,6 +107,35 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
     if (initialExtent) {
       view.fit(initialExtent, { size: this.map.getSize() })
     }
+  }
+
+  /** Replaces the layers without touching the view. */
+  private updateLayers() {
+    if (!this._viewInitialized) {
+      return
+    }
+    if (!this._projection) {
+      // nothing was initialized yet, e.g. because map-url was missing earlier
+      this.initialize()
+      return
+    }
+    this.setLayers(this._projection)
+  }
+
+  private setLayers(projection: Projection) {
+    this.map.getLayers().clear()
+    this.loadBackground(projection)
+    this.map.addLayer(
+      new ImageLayer({
+        source: new OGCMapSource({
+          url: this.mapUrl,
+          projection: projection,
+          params: { f: this.format, transparent: this.transparent, ...(this.mmPerPixel ? { 'mm-per-pixel': this.mmPerPixel } : {}) },
+          hidpi: false,
+          ratio: 1,
+        }),
+      })
+    )
   }
 
   private loadBackground(projection: Projection) {

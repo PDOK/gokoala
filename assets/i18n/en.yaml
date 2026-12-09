@@ -161,6 +161,8 @@ LessPropertyFilters: Show fewer filters
 CQLFilterPlaceholder: Enter a CQL filter expression, e.g. name = 'foo'
 ShowExample: Show example
 Filters: Filters
+Style: Style
+DefaultStyle: Default
 MMPerPixel: mm/pixel
 OutputFormat: Format
 Transparent: Transparent
