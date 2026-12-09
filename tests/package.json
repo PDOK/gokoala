@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "cypress:open": "cypress open",
     "cypress:headless": "cypress run"
@@ -12,8 +15,8 @@
   "devDependencies": {
     "axe-core": "^4.14.0",
     "cypress": "^16.4.0",
-    "cypress-html-validate": "^9.1.0",
-    "html-validate": "^8.24.0",
+    "cypress-html-validate": "9.2.0",
+    "html-validate": "11.27.0",
     "typescript": "^5.3.3"
   },
   "allowScripts": {

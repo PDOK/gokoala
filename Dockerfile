@@ -4,7 +4,7 @@ RUN mkdir -p /usr/src/app
 COPY ./viewer /usr/src/app
 WORKDIR /usr/src/app
 RUN npm config set registry https://registry.npmjs.org && \
-    npm install && \
+    npm ci && \
     npm run build
 
 ####### Go build
