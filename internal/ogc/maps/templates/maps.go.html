@@ -18,6 +18,74 @@
   </div>
   <div class="row">
     <div class="col-md-12">
+      <div class="mb-2">
+        <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas"
+                data-bs-target="#filters-offcanvas" aria-controls="filters-offcanvas">
+          {{ i18n "Filters" }}
+        </button>
+      </div>
+      <div class="offcanvas offcanvas-start" tabindex="-1" id="filters-offcanvas"
+           aria-labelledby="filters-offcanvas-label">
+        <div class="offcanvas-header">
+          <h3 class="offcanvas-title h5" id="filters-offcanvas-label">{{ i18n "Filters" }}</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body">
+          <form id="form" onsubmit="return false">
+            <ul class="nav nav-tabs mb-3" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="fields-tab" data-bs-toggle="tab" data-bs-target="#fields-pane"
+                        type="button" role="tab" aria-controls="fields-pane"
+                        aria-selected="true">{{ i18n "Fields" }}</button>
+              </li>
+            </ul>
+            <div class="tab-content">
+              <div class="tab-pane fade show active" id="fields-pane" role="tabpanel" aria-labelledby="fields-tab"
+                   tabindex="0">
+                <!-- mm per pixel -->
+                <div class="row mb-2">
+                  <label for="mm-per-pixel" class="col-sm-4 col-form-label">{{ i18n "MMPerPixel" }}</label>
+                  <div class="col-sm-8">
+                    <input id="mm-per-pixel" name="mm-per-pixel" type="number" class="form-control"
+                           step="any"{{ if .Params.MinMMPerPixel }} min="{{ .Params.MinMMPerPixel }}"{{ end }}{{ if .Params.MaxMMPerPixel }} max="{{ .Params.MaxMMPerPixel }}"{{ end }}
+                           value="{{ .Params.MMPerPixel }}">
+                  </div>
+                </div>
+                <!-- output format -->
+                <div class="row mb-2">
+                  <label for="format-select" class="col-sm-4 col-form-label">{{ i18n "OutputFormat" }}</label>
+                  <div class="col-sm-8">
+                    <select id="format-select" name="format" class="form-select">
+                      <option value="png" selected>PNG</option>
+                      <option value="jpeg">JPEG</option>
+                    </select>
+                  </div>
+                </div>
+                <!-- transparency -->
+                <div class="row mb-2">
+                  <label for="transparent" class="col-sm-4 col-form-label">{{ i18n "Transparent" }}</label>
+                  <div class="col-sm-8 d-flex align-items-center">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" role="switch" id="transparent"
+                             name="transparent"{{ if .Params.Transparent }} checked{{ end }}>
+                    </div>
+                  </div>
+                </div>
+                <!-- background -->
+                <div class="row mb-2">
+                  <label for="show-background" class="col-sm-4 col-form-label">{{ i18n "ShowBackground" }}</label>
+                  <div class="col-sm-8 d-flex align-items-center">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" role="switch" id="show-background"
+                             name="show-background" checked>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
       <script type="module" src="{{ $viewerUrl }}/polyfills.js"></script>
       <script type="module" src="{{ $viewerUrl }}/main.js"></script>
       <app-maps-view id="mapsviewer" class="card"
@@ -25,8 +93,40 @@
         crs="{{ .Params.CRS }}"
         background-map="{{ .Config.OgcAPI.Maps.Basemap }}"
         transparent="{{ .Params.Transparent }}"
+        mm-per-pixel="{{ .Params.MMPerPixel }}"
         bbox="{{ .Params.Bbox }}">
       </app-maps-view>
+      <script type="module">
+        const viewer = document.getElementById('mapsviewer')
+        const transparentInput = document.getElementById('transparent')
+        let transparentChoice = transparentInput.checked
+        document.getElementById('format-select').addEventListener('change', (event) => {
+          const jpeg = event.target.value === 'jpeg'
+          viewer.setAttribute('format', event.target.value)
+          transparentInput.disabled = jpeg
+          transparentInput.checked = jpeg ? false : transparentChoice
+          viewer.setAttribute('transparent', transparentInput.checked)
+        })
+        transparentInput.addEventListener('change', (event) => {
+          transparentChoice = event.target.checked
+          viewer.setAttribute('transparent', event.target.checked)
+          const url = new URL(window.location.href)
+          url.searchParams.set('transparent', event.target.checked)
+          window.history.replaceState({}, '', url)
+        })
+        document.getElementById('mm-per-pixel').addEventListener('change', (event) => {
+          if (!event.target.value || !event.target.checkValidity()) {
+            return
+          }
+          viewer.setAttribute('mm-per-pixel', event.target.value)
+          const url = new URL(window.location.href)
+          url.searchParams.set('mm-per-pixel', event.target.value)
+          window.history.replaceState({}, '', url)
+        })
+        document.getElementById('show-background').addEventListener('change', (event) => {
+          viewer.setAttribute('show-background', event.target.checked)
+        })
+      </script>
       <noscript>Enable Javascript to display the maps viewer</noscript>
     </div>
   </div>

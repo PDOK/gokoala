@@ -46,6 +46,9 @@ type mapsPage struct {
 	Bbox        string
 	Transparent bool
 	MMPerPixel  float64
+
+	MinMMPerPixel float64
+	MaxMMPerPixel float64
 }
 
 // newHTMLMaps render the requested as HTML or Markdown
@@ -78,6 +81,11 @@ func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, 
 		breadcrumbs, pageContent = hm.toViewerPage(collection, style, request.resolved.crs, request.resolved.bbox)
 	}
 	pageContent.Transparent = request.transparent
+	pageContent.MMPerPixel = request.resolved.mmPerPixel
+	if limits, err := hm.engine.Config.OgcAPI.Maps.Limits.ParameterLimits(); err == nil {
+		pageContent.MinMMPerPixel = limits.MinMMPerPixel
+		pageContent.MaxMMPerPixel = limits.MaxMMPerPixel
+	}
 
 	hm.engine.RenderAndServe(w, r,
 		engine.ExpandTemplateKey(mapsByFormat[format], hm.engine.CN.NegotiateLanguage(w, r)),

@@ -160,6 +160,10 @@ LessPropertyFilters: Toon minder filters
 CQLFilterPlaceholder: Voer een CQL-filterexpressie in, bijvoorbeeld name = 'foo'
 ShowExample: Toon voorbeeld
 Filters: Filters
+MMPerPixel: mm/pixel
+OutputFormat: Formaat
+Transparent: Transparant
+ShowBackground: Achtergrondkaart
 Fields: Velden
 
 # Schema page

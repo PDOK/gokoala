@@ -8,6 +8,7 @@ import {
   OnChanges,
   OnDestroy,
   inject,
+  numberAttribute,
 } from '@angular/core'
 import { NGXLogger } from 'ngx-logger'
 import { Map as OLMap, View } from 'ol'
@@ -44,13 +45,24 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() format: MapFormat = 'png'
   @Input() backgroundMap: BackgroundMap = 'OSM'
   @Input({ transform: booleanAttribute }) transparent = true
+  @Input({ transform: booleanAttribute }) showBackground = true
+  @Input({ transform: (value: unknown) => numberAttribute(value, undefined) }) mmPerPixel: number | undefined
   map = new OLMap({
     controls: defaultControls(),
   })
   private _viewInitialized = false
 
   ngOnChanges(changes: NgChanges<MapsViewComponent>) {
-    if (changes.mapUrl || changes.crs || changes.bbox || changes.format || changes.transparent || changes.backgroundMap) {
+    if (
+      changes.mapUrl ||
+      changes.crs ||
+      changes.bbox ||
+      changes.format ||
+      changes.transparent ||
+      changes.mmPerPixel ||
+      changes.backgroundMap ||
+      changes.showBackground
+    ) {
       this.initialize()
     }
   }
@@ -87,7 +99,7 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
         source: new OGCMapSource({
           url: this.mapUrl,
           projection: projection,
-          params: { f: this.format, transparent: this.transparent },
+          params: { f: this.format, transparent: this.transparent, ...(this.mmPerPixel ? { 'mm-per-pixel': this.mmPerPixel } : {}) },
           hidpi: false,
           ratio: 1,
         }),
@@ -108,6 +120,9 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   private loadBackground(projection: Projection) {
+    if (!this.showBackground) {
+      return
+    }
     if (this.backgroundMap === 'BRT' && !equivalent(projection, getRijksdriehoek().projection)) {
       this.logger.warn(`The BRT background map is unavailable in CRS ${this.crs}.`)
       return

@@ -111,6 +111,10 @@ func TestMapsHTML(t *testing.T) {
 			require.Len(t, match, 2)
 			requireBBoxWithinTolerance(t, tt.wantBbox, match[1], 1e-6)
 			assert.Contains(t, body, `transparent="`+strconv.FormatBool(tt.wantTransparent)+`"`)
+			assert.Contains(t, body, `id="format-select"`)
+			assert.Contains(t, body, `mm-per-pixel="0.28"`)
+			assert.Contains(t, body, `min="0.07" max="1.12"`)
+			assert.Equal(t, tt.wantTransparent, regexp.MustCompile(`name="transparent"\s+checked`).MatchString(body))
 		})
 	}
 }

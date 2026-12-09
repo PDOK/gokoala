@@ -30,7 +30,7 @@ import {
   takeUntil,
   tap,
 } from 'rxjs'
-import { Tooltip } from 'bootstrap'
+import Tooltip from 'bootstrap/js/dist/tooltip'
 import { CollectionsService } from '../shared/services/collections.service'
 import { AsyncPipe, NgClass, UpperCasePipe } from '@angular/common'
 import { PropertyValuePipe } from './property-value.pipe'
