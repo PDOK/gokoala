@@ -54,6 +54,9 @@ func TestTruncateText(t *testing.T) {
 		{"This text is not too long.", 50, "This text is not too long."},
 		{"", 50, ""},
 		{"This text is longer than the configured limit allows it to be.", 50, "This text is longer than the configured limit..."},
+		{"unbroken", 5, "unbro..."},
+		{"ab\u00e9cd", 3, "ab..."},
+		{"word", -1, "..."},
 	}
 
 	for _, tt := range tests {

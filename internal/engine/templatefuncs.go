@@ -9,6 +9,7 @@ import (
 	"strings"
 	texttemplate "text/template"
 	"time"
+	"unicode/utf8"
 
 	"github.com/docker/go-units"
 
@@ -89,20 +90,23 @@ func unmarkdown(s *string) string {
 	return withoutLinebreaks
 }
 
-// truncateText truncate text to avoid overly long text on overview pages.
+// truncateText limits the prefix to the given byte budget before appending an ellipsis.
 func truncateText(s *string, limit int) *string {
-	if s == nil {
+	limit = max(0, limit)
+	if s == nil || len(*s) <= limit {
 		return s
 	}
-	if len(*s) > limit {
-		// truncate at last space or newline before given character limit
-		cutoff := strings.LastIndexAny((*s)[:limit], " \n")
-		t := (*s)[:cutoff] + "..."
 
-		return &t
+	cutoff := strings.LastIndexAny((*s)[:limit], " \n")
+	if cutoff == -1 {
+		// With no word boundary, cut at a UTF-8 boundary instead.
+		cutoff = limit
+		for cutoff > 0 && !utf8.RuneStart((*s)[cutoff]) {
+			cutoff--
+		}
 	}
-
-	return s
+	t := (*s)[:cutoff] + "..."
+	return &t
 }
 
 // truncateSlice truncate text separated by commas to avoid overly long text on overview pages.
