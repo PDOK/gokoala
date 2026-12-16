@@ -48,6 +48,15 @@ tests.forEach(i => {
   })
 })
 
+describe('map request url', () => {
+  it('emits the url of the requested map image', () => {
+    mountMapsComponent(RD_NEW_URI, 'https://test/collections/request-url/map', RD_BBOX).then(({ component }) => {
+      component.activeMapUrl.subscribe(cy.stub().as('activeMapUrl'))
+    })
+    cy.get('@activeMapUrl').should('have.been.calledWithMatch', '/collections/request-url/map?')
+  })
+})
+
 describe('map transparency', () => {
   it('forwards explicit false to map image requests', () => {
     mountMapsComponent(RD_NEW_URI, 'https://test/collections/foo/map', RD_BBOX, false)

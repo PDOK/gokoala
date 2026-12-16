@@ -4,9 +4,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EventEmitter,
   Input,
   OnChanges,
   OnDestroy,
+  Output,
   inject,
   signal,
   numberAttribute,
@@ -15,6 +17,7 @@ import { NGXLogger } from 'ngx-logger'
 import { Map as OLMap, View } from 'ol'
 import { defaults as defaultControls } from 'ol/control'
 import { Extent } from 'ol/extent'
+import { LoadFunction } from 'ol/Image'
 import ImageLayer from 'ol/layer/Image'
 import { get as getProjection, getPointResolution, Projection } from 'ol/proj'
 import OGCMapSource from 'ol/source/OGCMap'
@@ -58,6 +61,7 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input({ transform: (value: unknown) => numberAttribute(value, undefined) }) maxScaleDenominator: number | undefined
   @Input() belowMinScaleMessage = 'Zoomed in beyond the minimum scale'
   @Input() aboveMaxScaleMessage = 'Zoomed out beyond the maximum scale'
+  @Output() activeMapUrl = new EventEmitter<string>()
   readonly scaleWarning = signal<string | undefined>(undefined)
   map = new OLMap({
     controls: defaultControls(),
@@ -173,9 +177,16 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
           params: { f: this.format, transparent: this.transparent, ...(this.mmPerPixel ? { 'mm-per-pixel': this.mmPerPixel } : {}) },
           hidpi: false,
           ratio: 1,
+          imageLoadFunction: this.loadMapImage,
         }),
       })
     )
+  }
+
+  private readonly loadMapImage: LoadFunction = (image, src) => {
+    this.activeMapUrl.emit(src)
+    const element = image.getImage() as HTMLImageElement
+    element.src = src
   }
 
   private loadBackground() {

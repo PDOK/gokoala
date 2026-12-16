@@ -16,6 +16,18 @@
       </p>
     </div>
   </div>
+  <table class="table table-borderless table-sm w-auto">
+    <tbody>
+    <tr>
+      <td class="w-auto text-nowrap fw-bold">
+        URL
+      </td>
+      <td class="w-auto px-2">
+        <code id="field-url">{{ .Config.BaseURL }}{{ if .Params.Dataset }}{{ if .Params.StyleID }}/styles/{{ .Params.StyleID }}{{ end }}{{ else }}/collections/{{ .Params.CollectionID }}{{ if .Params.StyleID }}/styles/{{ .Params.StyleID }}{{ end }}{{ end }}/map</code>
+      </td>
+    </tr>
+    </tbody>
+  </table>
   <div class="row">
     <div class="col-md-12">
       <div class="mb-2">
@@ -130,6 +142,11 @@
         above-max-scale-message="{{ i18n "ScaleAboveMax" }} (1 : {{ .Config.OgcAPI.Maps.Limits.MaxScaleDenominator }})"
         bbox="{{ .Params.Bbox }}">
       </app-maps-view>
+      <script>
+        document.getElementById('mapsviewer').addEventListener('activeMapUrl', (event) => {
+          document.getElementById('field-url').textContent = decodeURIComponent(event.detail)
+        })
+      </script>
       <script type="module">
         const viewer = document.getElementById('mapsviewer')
         const mapUrl = viewer.getAttribute('map-url')
