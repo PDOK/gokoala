@@ -258,6 +258,56 @@ func TestImportGeoPackage(t *testing.T) {
 	}
 }
 
+func TestImportGeoPackageZCoordinate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+	ctx := context.Background()
+	dbPort, postgisContainer, err := setupPostgis(ctx, t)
+	require.NoError(t, err)
+	t.Cleanup(func() { terminateContainer(ctx, t, postgisContainer) })
+	dbConn := makeDbConnection(dbPort)
+
+	collection := config.Collection{
+		ID:                  "wijken",
+		Version:             1,
+		Tables:              []config.FeatureTable{{Table: "wijken", FID: "fid", Geom: "geom"}},
+		Fields:              []string{"wk_naam", "gm_naam"},
+		DisplayNameTemplate: "{{.wk_naam}}, {{.gm_naam}}",
+		SuggestTemplates:    []string{"{{.wk_naam}}, {{.gm_naam}}"},
+	}
+
+	require.NoError(t, CreateSearchIndex(dbConn, "search_index", 28992, language.English))
+	require.NoError(t, ImportFile(collection, "search_index", uuid.NewString(),
+		pwd+"/testdata/wijken-2026-z-coord-rd.gpkg", 1000, true, dbConn))
+
+	db, err := pgx.Connect(ctx, dbConn)
+	require.NoError(t, err)
+	defer db.Close(ctx)
+
+	var validGeometries bool
+	err = db.QueryRow(ctx, `select bool_and((
+		geometry_type = 'MULTIPOLYGON' and st_ndims(geometry) = 2 and st_ndims(bbox) = 2
+			and st_srid(geometry) = 28992 and st_srid(bbox) = 28992
+	) is true) from search_index`).Scan(&validGeometries)
+	require.NoError(t, err)
+	assert.True(t, validGeometries)
+
+	var name string
+	var x, y, minX, minY, maxX, maxY float64
+	err = db.QueryRow(ctx, `select display_name, st_x(geometry), st_y(geometry),
+		st_xmin(bbox), st_ymin(bbox), st_xmax(bbox), st_ymax(bbox)
+		from search_index where feature_id = '1'`).Scan(&name, &x, &y, &minX, &minY, &maxX, &maxY)
+	require.NoError(t, err)
+	assert.Equal(t, "Centrum, Groningen", name)
+	assert.InDelta(t, 233808.644855, x, 0.00001)
+	assert.InDelta(t, 582024.1, y, 0.00001)
+	assert.InDelta(t, 232840.3200000152, minX, 0.00001)
+	assert.InDelta(t, 581074.150000006, minY, 0.00001)
+	assert.InDelta(t, 234685.39299999923, maxX, 0.00001)
+	assert.InDelta(t, 582980.3760000207, maxY, 0.00001)
+}
+
 func TestImportGeoPackageMultipleTimes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")
