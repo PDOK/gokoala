@@ -12,7 +12,7 @@
   z-index: 1;
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
-  background-color: var(--bs-warning-bg-subtle);
-  color: var(--bs-warning-text-emphasis);
+  background-color: var(--bs-warning-bg-subtle, #fff3cd);
+  color: var(--bs-warning-text-emphasis, #664d03);
   font-size: 0.875rem;
 }

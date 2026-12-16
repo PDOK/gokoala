@@ -126,7 +126,7 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
       enableRotation: false,
     })
     this.map.setView(view)
-    view.on('change:resolution', () => this.updateScaleWarning())
+    view.on(['change:resolution', 'change:center'], () => this.updateScaleWarning())
     const bbox = this.parseBbox(this.bbox)
     const extent = bbox && projection.getAxisOrientation().startsWith('ne') ? [bbox[1], bbox[0], bbox[3], bbox[2]] : bbox
     const initialExtent = extent ?? projection.getExtent()

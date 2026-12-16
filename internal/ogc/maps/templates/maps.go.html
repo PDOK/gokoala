@@ -86,7 +86,7 @@
                   <label for="mm-per-pixel" class="col-sm-4 col-form-label">{{ i18n "MMPerPixel" }}</label>
                   <div class="col-sm-8">
                     <input id="mm-per-pixel" name="mm-per-pixel" type="number" class="form-control"
-                           step="0.1"
+                           step="any"
                             {{ if .Params.MinMMPerPixel }}min="{{ .Params.MinMMPerPixel }}"{{ end }}
                             {{ if .Params.MaxMMPerPixel }} max="{{ .Params.MaxMMPerPixel }}"{{ end }}
                            value="{{ .Params.MMPerPixel }}">
