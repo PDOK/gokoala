@@ -150,7 +150,6 @@
       <script type="module">
         const viewer = document.getElementById('mapsviewer')
         const mapUrl = viewer.getAttribute('map-url')
-        {{- /* the map URL of the selected style is the map URL without style, with the style inserted before /map */}}
         const mapUrlBase = mapUrl.replace(/(\/styles\/[^/]+)?\/map$/, '')
         document.getElementById('style-select')?.addEventListener('change', (event) => {
           const styleId = event.target.value
