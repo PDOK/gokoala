@@ -160,8 +160,11 @@ func (hm *htmlMaps) styleOptions(mapType MapType, collection config.MapsCollecti
 		return nil
 	}
 	options := make([]styleOption, 0, len(styles))
-	for _, style := range styles {
-		options = append(options, styleOption{ID: style.ID, Title: style.Title})
+	for _, ref := range styles {
+		// config validation guarantees every referenced style exists in ogcApi.styles
+		if style := hm.engine.Config.OgcAPI.Styles.GetStyle(ref.ID); style != nil {
+			options = append(options, styleOption{ID: style.ID, Title: style.Title})
+		}
 	}
 
 	return options

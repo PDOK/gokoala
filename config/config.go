@@ -148,7 +148,7 @@ type OgcAPI struct {
 
 	// Enable when this API should offer OGC API Tiles. This also requires OGC API Styles.
 	// +optional
-	Tiles *OgcAPITiles `yaml:"tiles,omitempty" json:"tiles,omitempty" validate:"required_with=Styles"`
+	Tiles *OgcAPITiles `yaml:"tiles,omitempty" json:"tiles,omitempty"`
 
 	// Enable when this API should offer OGC API Styles.
 	// +optional
@@ -262,6 +262,9 @@ func validate(config *Config) error {
 
 	// custom validations
 	var errs []error
+	if config.OgcAPI.Styles != nil && config.OgcAPI.Tiles == nil && config.OgcAPI.Maps == nil {
+		errs = append(errs, errors.New("ogcApi.styles requires ogcApi.tiles or ogcApi.maps"))
+	}
 	if config.OgcAPI.Features != nil {
 		errs = append(errs, validateFeatureCollections(config.OgcAPI.Features.Collections))
 	}
@@ -271,7 +274,7 @@ func validate(config *Config) error {
 	if config.OgcAPI.Maps != nil {
 		errs = append(errs, validateMapBackend(config.OgcAPI.Maps.Backend))
 		errs = append(errs, validateMapDataset(config))
-		errs = append(errs, validateMapCollections(config.OgcAPI.Maps.Collections, config.OgcAPI.Maps.DefaultMap.CRS))
+		errs = append(errs, validateMapCollections(config))
 		errs = append(errs, validateMapDefaults(config.OgcAPI.Maps.DefaultMap))
 		errs = append(errs, validateMapLimits(config.OgcAPI.Maps))
 	}
@@ -302,10 +305,6 @@ func validateLocalPaths(config *Config) error {
 	if config.OgcAPI.Styles != nil && !isExistingLocalDir(config.OgcAPI.Styles.StylesDir) {
 		return errors.New("stylesDir should be an existing directory: " + config.OgcAPI.Styles.StylesDir)
 	}
-	if maps := config.OgcAPI.Maps; maps != nil {
-		return validateMapLegendPaths(maps)
-	}
-
 	return nil
 }
 
@@ -338,12 +337,6 @@ func isExistingLocalDir(path string) bool {
 	fileInfo, err := os.Stat(path)
 
 	return err == nil && fileInfo.IsDir()
-}
-
-func isExistingLocalFile(path string) bool {
-	fileInfo, err := os.Stat(path)
-
-	return err == nil && fileInfo.Mode().IsRegular()
 }
 
 func formatValidationErr(err error) error {

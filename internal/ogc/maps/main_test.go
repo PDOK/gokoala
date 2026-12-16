@@ -331,6 +331,9 @@ func newTestEngine(t *testing.T, wmsURL string) *engine.Engine {
 		AvailableLanguages: []config.Language{{Tag: language.Dutch}},
 		BaseURL:            config.URL{URL: &url.URL{Scheme: "https", Host: "api.foobar.example", Path: "/"}},
 		OgcAPI: config.OgcAPI{
+			Styles: &config.OgcAPIStyles{
+				SupportedStyles: []config.Style{{ID: testStyle, Title: "Test style", Formats: []config.StyleFormat{{Format: "sld10"}}}},
+			},
 			Maps: &config.OgcAPIMaps{
 				Backend: &config.MapsBackend{
 					Type: "externalWms",
@@ -359,7 +362,7 @@ func newTestEngine(t *testing.T, wmsURL string) *engine.Engine {
 							{
 								ID:     "layer1",
 								Name:   "layer1",
-								Styles: []config.MapStyle{{ID: testStyle, Title: "Test style", StyleName: "default"}},
+								Styles: []config.MapStyle{{ID: testStyle, BackendStyleName: "default"}},
 							},
 						},
 					},

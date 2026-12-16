@@ -157,14 +157,10 @@ ogcApi:
             title: Addresses
             styles:
               - id: default
-                title: Addresses
                 # style name as advertised by the backend service
-                styleName: default
-                legendPath: ./examples/resources/3d.png # not a real legend, just an image for demo purposes
+                backendStyleName: default
               - id: labels
-                title: Addresses with labels
-                styleName: addresses-labels
-                legendPath: ./examples/resources/3d.png # not a real legend, just an image for demo purposes
+                backendStyleName: addresses-labels
         supportedSrs:
           - srs: EPSG:28992
 
@@ -188,3 +184,13 @@ ogcApi:
         legend: 3d.png # not a real legend, just an image for demo purposes
         formats:
           - format: "mapbox"
+      - id: default
+        title: Addresses
+        legend: 3d.png # not a real legend, just an image for demo purposes
+        formats:
+          - format: sld10
+      - id: labels
+        title: Addresses with labels
+        legend: 3d.png # not a real legend, just an image for demo purposes
+        formats:
+          - format: sld10

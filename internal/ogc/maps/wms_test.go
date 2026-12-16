@@ -33,8 +33,8 @@ var mapsConfig = &config.OgcAPIMaps{
 	},
 	Dataset: &config.MapsDataset{
 		Layers: []config.MapLayer{
-			{ID: "layer1", Name: "First Layer", Styles: []config.MapStyle{{ID: "default", StyleName: "default"}}},
-			{ID: "layer2", Name: "Second Layer", Styles: []config.MapStyle{{ID: "default", StyleName: "default"}}},
+			{ID: "layer1", Name: "First Layer", Styles: []config.MapStyle{{ID: "default", BackendStyleName: "default"}}},
+			{ID: "layer2", Name: "Second Layer", Styles: []config.MapStyle{{ID: "default", BackendStyleName: "default"}}},
 		},
 	},
 	Collections: []config.MapsCollection{
@@ -46,8 +46,8 @@ var mapsConfig = &config.OgcAPIMaps{
 					ID:   "layer1",
 					Name: "layer1",
 					Styles: []config.MapStyle{
-						{ID: "default", Title: "Default", StyleName: "default"},
-						{ID: "terrain", Title: "Terrain", StyleName: "terrain"},
+						{ID: "default", BackendStyleName: "default"},
+						{ID: "terrain", BackendStyleName: "terrain"},
 					},
 				},
 			},

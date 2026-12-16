@@ -3,6 +3,7 @@ package maps
 import (
 	"net/http"
 
+	"github.com/PDOK/gokoala/internal/engine"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -16,12 +17,15 @@ func (m *Maps) Legend() http.HandlerFunc {
 		}
 
 		styleID := chi.URLParam(r, "styleId")
-		style := collection.GetStyle(styleID)
-		if style == nil {
+		if collection.GetStyle(styleID) == nil {
 			handleStyleNotFound(w, styleID)
 			return
 		}
-
-		http.ServeFile(w, r, style.LegendPath)
+		style := m.engine.Config.OgcAPI.Styles.GetStyle(styleID)
+		if style == nil || !style.HasLegend() {
+			engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
+			return
+		}
+		m.engine.ServeResource(w, r, *style.Legend)
 	}
 }

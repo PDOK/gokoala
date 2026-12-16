@@ -1,8 +1,6 @@
 package config
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/go-playground/validator/v10"
@@ -31,10 +29,10 @@ func TestMapsCollection_GetStyles(t *testing.T) {
 		{
 			name: "only styles shared by all layers are returned",
 			collection: MapsCollection{ID: "c", Layers: []MapLayer{
-				{ID: "l1", Styles: []MapStyle{{ID: "a", Title: "A"}, {ID: "c"}}},
+				{ID: "l1", Styles: []MapStyle{{ID: "a", BackendStyleName: "A"}, {ID: "c"}}},
 				{ID: "l2", Styles: []MapStyle{{ID: "a"}, {ID: "b"}, {ID: "c"}}},
 			}},
-			want: []MapStyle{{ID: "a", Title: "A"}, {ID: "c"}},
+			want: []MapStyle{{ID: "a", BackendStyleName: "A"}, {ID: "c"}},
 		},
 		{
 			name: "no shared styles",
@@ -67,66 +65,15 @@ func TestMapsCollection_GetStyles(t *testing.T) {
 	}
 }
 
-func TestConfig_MapsStyleID(t *testing.T) {
-	tests := []struct {
-		name              string
-		serviceIdentifier string
-		want              string
-	}{
-		{name: "lowercased", serviceIdentifier: "BestuurlijkeGebieden", want: "bestuurlijkegebieden_province_standaard"},
-		{name: "already lowercase", serviceIdentifier: "bg", want: "bg_province_standaard"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c := &Config{ServiceIdentifier: tt.serviceIdentifier}
-			assert.Equal(t, tt.want, c.MapsStyleID("province", "standaard"))
-		})
-	}
-}
-
-func TestMapStyle_TitleRequired(t *testing.T) {
+func TestMapStyle_BackendStyleNameRequired(t *testing.T) {
 	v := validator.New()
 	require.NoError(t, v.RegisterValidation(lowercaseID, LowercaseID))
 
-	require.Error(t, v.Struct(MapStyle{ID: "a", StyleName: "a", LegendPath: "legend.png"}))
-	require.NoError(t, v.Struct(MapStyle{ID: "a", StyleName: "a", LegendPath: "legend.png", Title: "A"}))
+	require.Error(t, v.Struct(MapStyle{ID: "a"}))
+	require.NoError(t, v.Struct(MapStyle{ID: "a", BackendStyleName: "a"}))
 }
 
-func TestValidateMapLegendPaths(t *testing.T) {
-	dir := t.TempDir()
-	legend := filepath.Join(dir, "legend.png")
-	require.NoError(t, os.WriteFile(legend, nil, 0o600))
-
-	for _, tt := range []struct {
-		name    string
-		path    string
-		wantErr bool
-	}{
-		{name: "empty", wantErr: true},
-		{name: "existing file", path: legend},
-		{name: "missing file", path: filepath.Join(dir, "missing.png"), wantErr: true},
-		{name: "directory", path: dir, wantErr: true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			collections := MapsCollections{{
-				ID: "collection",
-				Layers: []MapLayer{{
-					ID:     "layer",
-					Styles: []MapStyle{{ID: "style", LegendPath: tt.path}},
-				}},
-			}}
-
-			err := validateMapLegendPaths(&OgcAPIMaps{Collections: collections})
-			if tt.wantErr {
-				require.Error(t, err)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
-}
-
-func TestValidateMapCollections_AmbiguousStyleIDs(t *testing.T) {
+func TestValidateMapCollections_StyleIDs(t *testing.T) {
 	coll := func(id, styleID string) MapsCollection {
 		return MapsCollection{
 			ID:           id,
@@ -135,8 +82,17 @@ func TestValidateMapCollections_AmbiguousStyleIDs(t *testing.T) {
 		}
 	}
 
-	require.NoError(t, validateMapCollections([]MapsCollection{coll("a", "x"), coll("b", "x")}, "EPSG:28992"))
+	c := &Config{OgcAPI: OgcAPI{
+		Styles: &OgcAPIStyles{SupportedStyles: []Style{
+			{ID: "x", Formats: []StyleFormat{{Format: "sld10"}}},
+			{ID: "c", Formats: []StyleFormat{{Format: "sld10"}}},
+			{ID: "b_c", Formats: []StyleFormat{{Format: "sld10"}}},
+		}},
+		Maps: &OgcAPIMaps{DefaultMap: DefaultMap{CRS: "EPSG:28992"}},
+	}}
+	c.OgcAPI.Maps.Collections = []MapsCollection{coll("a", "x"), coll("b", "x")}
+	require.NoError(t, validateMapCollections(c))
 
-	err := validateMapCollections([]MapsCollection{coll("a_b", "c"), coll("a", "b_c")}, "EPSG:28992")
-	require.ErrorContains(t, err, "ambiguous global style ID 'a_b_c': 'a_b/c' clashes with 'a/b_c'")
+	c.OgcAPI.Maps.Collections = []MapsCollection{coll("a_b", "c"), coll("a", "b_c")}
+	require.NoError(t, validateMapCollections(c))
 }

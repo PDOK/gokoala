@@ -50,6 +50,10 @@ func TestNewConfig(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name: "read maps config with shared styles",
+			args: args{configFile: "examples/config_maps.yaml"},
+		},
+		{
 			name: "fail on invalid config file with wrong version number",
 			args: args{
 				configFile: "internal/engine/testdata/config_invalid.yaml",

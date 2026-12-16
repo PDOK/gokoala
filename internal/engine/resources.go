@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -9,6 +10,39 @@ import (
 
 	"github.com/go-chi/chi/v5"
 )
+
+// ServeResource serves a configured resource from the local directory or remote URL.
+func (e *Engine) ServeResource(w http.ResponseWriter, r *http.Request, resource string) {
+	res := e.Config.Resources
+	if res == nil {
+		RenderProblem(ProblemNotFound, w, "no resources configured")
+		return
+	}
+	if res.Directory != nil && *res.Directory != "" {
+		request := r.Clone(r.Context())
+		request.URL.Path = resource
+		http.FileServer(http.Dir(*res.Directory)).ServeHTTP(w, request)
+		return
+	}
+	if res.URL != nil && res.URL.String() != "" {
+		joined, err := url.JoinPath(res.URL.String(), resource)
+		if err != nil {
+			log.Printf("invalid resource URL: %v", err)
+			RenderProblem(ProblemServerError, w, "invalid resource URL")
+			return
+		}
+		target, err := url.ParseRequestURI(joined)
+		if err != nil {
+			log.Printf("invalid resource URL: %v", err)
+			RenderProblem(ProblemServerError, w, "invalid resource URL")
+			return
+		}
+		e.ReverseProxy(w, r, target, false, "")
+		return
+	}
+	log.Print("resources are not properly configured")
+	RenderProblem(ProblemServerError, w, fmt.Sprintf("resource %q is not properly configured", resource))
+}
 
 // Resources endpoint to serve static assets, either from local storage or through reverse proxy.
 func newResourcesEndpoint(e *Engine) {

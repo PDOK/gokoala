@@ -34,7 +34,11 @@
     {{ range $lang := .Config.AvailableLanguages -}}
     <link rel="alternate" hreflang="{{ $lang }}" href="{{ $fullURL }}?f=html&lang={{ $lang }}">
     {{ end -}}
-    <link rel="alternate" type="application/json" href="{{ $fullURL }}?f=json">
+    {{ block "alternate-json" . }}
+    {{ $alternateURL := .Config.BaseURL }}
+    {{ if .Breadcrumbs }}{{ $alternateURL = printf "%s/%s" .Config.BaseURL (last .Breadcrumbs).Path }}{{ end }}
+    <link rel="alternate" type="application/json" href="{{ $alternateURL }}?f=json">
+    {{ end }}
     <link rel="alternate" type="text/markdown" href="{{ $fullURL }}?f=md">
     <link rel="describedby" type="text/markdown" href="{{ .Config.BaseURL }}/llms.txt">
 
@@ -134,9 +138,13 @@
                             <li class="breadcrumb-item"><a href="{{ empty $.Breadcrumbs | ternary "" $lastcrumb.Path }}" onclick="setLanguage('{{ $languageSwitchCode }}');"
                                                            aria-label="{{ i18n "SwitchLanguage" }} {{ i18n "LanguageSwitchLabel" }}">{{ i18n "LanguageSwitchLabel" }}</a></li>
                         {{ end }}
+                        {{ block "output-formats" . }}
+                        {{ $formatPath := "" }}
+                        {{ if .Breadcrumbs }}{{ $formatPath = (last .Breadcrumbs).Path }}{{ end }}
                         {{ range $availableFormat := .AvailableFormats }}
-                            <li class="breadcrumb-item"><a href="{{ empty $.Breadcrumbs | ternary "" $lastcrumb.Path }}{{ $.QueryString $availableFormat.Key }}" target="_blank"
+                            <li class="breadcrumb-item"><a href="{{ $formatPath }}{{ $.QueryString $availableFormat.Key }}" target="_blank"
                                                            aria-label="{{ i18n "SwitchFormat" }} {{ $availableFormat.Name }}" id="format-{{ $availableFormat.Key }}">{{ $availableFormat.Name }}</a></li>
+                        {{ end }}
                         {{ end }}
                     </ol>
                 </nav>

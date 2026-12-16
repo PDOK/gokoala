@@ -3,5 +3,99 @@
     <link rel="stylesheet" type="text/css" href="{{ env "VIEWER_URL" | default "view-component" }}/styles.css">
 {{ end }}
 {{ define "content" }}
-    To be implemented
+{{ $baseUrl := .Config.BaseURL }}
+{{ $collectionID := .Params.Collection.ID }}
+<hgroup>
+    <h1 class="title" id="title">{{ .Config.Title }} - {{ if and .Params.Collection.Metadata .Params.Collection.Metadata.Title }}{{ .Params.Collection.Metadata.Title }}{{ else }}{{ $collectionID }}{{ end }} - {{ i18n "Styles" }}</h1>
+</hgroup>
+<div class="row py-3">
+    <div class="col-md-12">
+        <p>{{ i18n "CollectionStylesText" }}</p>
+    </div>
+</div>
+{{ if .Params.Styles }}
+<div class="row">
+    <div class="col-md-6">
+        <table class="table table-borderless table-sm w-auto">
+            <tbody>
+                <tr>
+                    <td class="w-auto text-nowrap">
+                        <label for="styles" class="col-form-label fw-bold">{{ i18n "Style" }}</label>
+                    </td>
+                    <td class="w-auto px-2">
+                        <select id="styles" class="form-select">
+                            {{ range .Params.Styles }}
+                            {{ $stylePath := printf "%s/collections/%s/styles/%s" $baseUrl $collectionID .ID }}
+                            <option data-map="{{ $stylePath }}/map?f=html"
+                                    {{ if .HasFormat "sld10" }}data-url="{{ $stylePath }}" data-metadata="{{ $stylePath }}/metadata?f=html" data-stylesheet="{{ $stylePath }}?f=sld10"{{ end }}
+                                    {{ if .HasLegend }}data-legend="{{ $stylePath }}/legend"{{ end }}>{{ .Title }}</option>
+                            {{ end }}
+                        </select>
+                    </td>
+                </tr>
+                <tr id="url-row" hidden>
+                    <td class="w-auto text-nowrap fw-bold">URL</td>
+                    <td class="w-auto px-2"><a id="href-url" href="#"></a></td>
+                </tr>
+                <tr id="stylesheet-row" hidden>
+                    <td class="w-auto text-nowrap fw-bold">{{ i18n "Format" }}</td>
+                    <td class="w-auto px-2"><a id="href-stylesheet" href="#">SLD 1.0</a></td>
+                </tr>
+                <tr id="metadata-row" hidden>
+                    <td class="w-auto text-nowrap fw-bold">{{ i18n "Metadata" }}</td>
+                    <td class="w-auto px-2"><a id="href-metadata" href="#">{{ i18n "StyleMetadata" }}</a></td>
+                </tr>
+                <tr>
+                    <td class="w-auto text-nowrap fw-bold">{{ i18n "StyledMap" }}</td>
+                    <td class="w-auto px-2"><a id="href-map" href="#">{{ i18n "ViewStyledMap" }}</a></td>
+                </tr>
+                <tr id="legend-row" hidden>
+                    <td class="w-auto text-nowrap fw-bold">{{ i18n "Legend" }}</td>
+                    <td class="w-auto px-2"><a id="href-legend" href="#"><img id="legend-image" class="img-fluid" alt="{{ i18n "Legend" }}"></a></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+<script>
+    const styles = document.getElementById('styles');
+    styles.addEventListener('change', function () {
+        const selected = styles.selectedOptions[0].dataset;
+        document.getElementById('href-map').href = selected.map;
+        for (const name of ['url', 'metadata', 'stylesheet', 'legend']) {
+            const row = document.getElementById(name + '-row');
+            row.hidden = !selected[name];
+            if (selected[name]) {
+                document.getElementById('href-' + name).href = selected[name];
+            }
+        }
+        if (selected.url) {
+            document.getElementById('href-url').textContent = selected.url;
+        }
+        if (selected.legend) {
+            document.getElementById('legend-image').src = selected.legend;
+        }
+    });
+    styles.dispatchEvent(new Event('change'));
+</script>
+<noscript>
+    <ul>
+        {{ range .Params.Styles }}
+        {{ $stylePath := printf "%s/collections/%s/styles/%s" $baseUrl $collectionID .ID }}
+        <li>
+            {{ .Title }}:
+            {{ if .HasFormat "sld10" }}
+            <a href="{{ $stylePath }}">URL</a>
+            | <a href="{{ $stylePath }}?f=sld10">SLD 1.0</a>
+            | <a href="{{ $stylePath }}/metadata?f=html">{{ i18n "StyleMetadata" }}</a> |
+            {{ end }}
+            <a href="{{ $stylePath }}/map?f=html">{{ i18n "ViewStyledMap" }}</a>
+            {{ if .HasLegend }}| <a href="{{ $stylePath }}/legend">{{ i18n "Legend" }}</a>{{ end }}
+        </li>
+        {{ end }}
+    </ul>
+</noscript>
+{{ else }}
+<p>{{ i18n "NoCollectionStyles" }}</p>
+{{ end }}
 {{ end }}

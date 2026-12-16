@@ -4,18 +4,24 @@
   {{ $baseUrl := .Config.BaseURL }}
   {{ $style := .Params.Metadata.ID }}
   {{ $projection := .Params.Projection }}
+  {{ $collectionOnlyStyle := false }}
+  {{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end }}
+  {{ $externalStyleId := $style }}
+  {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
+  {{ $stylePath := printf "/styles/%s" $externalStyleId }}
+  {{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID $style }}{{ end }}
   "links": [
         {
             "rel": "self",
             "type" : "application/json",
-            "title": "Style Metadata for {{ $style }} ({{ $projection }}) as JSON",
-            "href": "{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}/metadata?f=json"
+            "title": "Style Metadata for {{ $style }}{{ if $projection }} ({{ $projection }}){{ end }} as JSON",
+            "href": "{{ $baseUrl }}{{ $stylePath }}/metadata?f=json"
         },
         {
             "rel": "alternate",
             "type" : "text/html",
-            "title": "Style Metadata for {{ $style }} ({{ $projection }}) as HTML",
-            "href": "{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}/metadata?f=html"
+            "title": "Style Metadata for {{ $style }}{{ if $projection }} ({{ $projection }}){{ end }} as HTML",
+            "href": "{{ $baseUrl }}{{ $stylePath }}/metadata?f=html"
         }
         {{ if .Params.Metadata.Thumbnail }}
         ,{
@@ -25,12 +31,12 @@
             "href": "{{ $baseUrl }}/resources/{{ .Params.Metadata.Thumbnail }}"
         }
         {{ end }}
-        {{ if .Params.Metadata.Legend }}
+        {{ if and .Params.Metadata.HasLegend (or .Params.CollectionID (not $collectionOnlyStyle)) }}
         ,{
           "rel": "http://www.opengis.net/def/rel/ogc/1.0/legend",
-          "type": "image/png",
+          "type": "{{ .Params.Metadata.LegendMediaType }}",
           "title": "Style Legend of {{ $style }}",
-          "href": "{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}/legend"
+          "href": "{{ $baseUrl }}{{ $stylePath }}/legend"
         }
         {{ end }}
   ],
@@ -76,7 +82,7 @@
         "specification": "https://www.ogc.org/standard/sld/",
         "native": true,
         "link": {
-            "href": "{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}?f=sld10",
+            "href": "{{ $baseUrl }}{{ $stylePath }}?f=sld10",
             "rel": "stylesheet",
             "type": "application/vnd.ogc.sld+xml;version=1.0"
         }

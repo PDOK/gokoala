@@ -89,7 +89,7 @@ func getStyledLayerDescriptor(mapRequest *MapRequest, layers []config.MapLayer) 
 			foundStyle := false
 			for _, style := range layer.Styles {
 				if style.ID == mapRequest.style {
-					namedLayer.NamedStyle = &wms130.NamedStyle{Name: style.StyleName}
+					namedLayer.NamedStyle = &wms130.NamedStyle{Name: style.BackendStyleName}
 					foundStyle = true
 					break
 				}

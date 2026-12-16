@@ -133,6 +133,43 @@
 				}
 			}
 		},
+		"/collections/{{ $coll.ID }}/styles/{styleId}": {
+			"get": {
+				"tags": ["Styles"],
+				"summary": "Fetch a style for the specified collection",
+				"operationId": "{{ $coll.ID }}.collection.getStyle",
+				"parameters": [
+					{"$ref": "#/components/parameters/styleId-collection"},
+					{"name": "f", "in": "query", "schema": {"type": "string", "enum": ["sld10", "html", "md"]}}
+				],
+				"responses": {
+					"200": {"description": "The style"},
+					{{block "problems" $ }}{{end}}
+				}
+			}
+		},
+		"/collections/{{ $coll.ID }}/styles/{styleId}/metadata": {
+			"get": {
+				"tags": ["Styles"],
+				"summary": "Fetch metadata for a style of the specified collection",
+				"operationId": "{{ $coll.ID }}.collection.getStyleMetadata",
+				"parameters": [
+					{"$ref": "#/components/parameters/styleId-collection"},
+					{"name": "f", "in": "query", "schema": {"type": "string", "enum": ["json", "html", "md"]}}
+				],
+				"responses": {
+					"200": {
+						"description": "The style metadata",
+						"content": {
+							"application/json": {"schema": {"$ref": "#/components/schemas/style-metadata"}},
+							"text/html": {"schema": {"type": "string"}},
+							"text/markdown": {"schema": {"type": "string"}}
+						}
+					},
+					{{block "problems" $ }}{{end}}
+				}
+			}
+		},
 		"/collections/{{ $coll.ID }}/styles/{styleId}/map": {
 			"get": {
 				"tags": [

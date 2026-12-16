@@ -18,7 +18,7 @@ func TestMapsHTML(t *testing.T) {
 		c.Dataset = &config.MapsDataset{
 			SupportedSrs: testSupportedSrs,
 			Layers: []config.MapLayer{{Name: "dataset-layer", Styles: []config.MapStyle{
-				{ID: "dataset-style", Title: "Dataset style", StyleName: "default"},
+				{ID: "dataset-style", BackendStyleName: "default"},
 			}}},
 		}
 
@@ -130,10 +130,13 @@ func TestMapsHTMLStyleSwitcher(t *testing.T) {
 	})
 
 	t.Run("multiple styles", func(t *testing.T) {
-		router := newTestRouter(t, newMockWMS(t).URL, func(c *config.OgcAPIMaps) {
-			layer := &c.Collections[0].Layers[0]
-			layer.Styles = append(layer.Styles, config.MapStyle{ID: "other-style", Title: "Other style", StyleName: "other"})
-		})
+		e := newTestEngine(t, newMockWMS(t).URL)
+		e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles,
+			config.Style{ID: "other-style", Title: "Other style", Formats: []config.StyleFormat{{Format: "sld10"}}})
+		layer := &e.Config.OgcAPI.Maps.Collections[0].Layers[0]
+		layer.Styles = append(layer.Styles, config.MapStyle{ID: "other-style", BackendStyleName: "other"})
+		NewMaps(e)
+		router := e.Router
 		body := doGet(router, "/collections/"+testCollection+"/styles/other-style/map?f=html", "text/html").Body.String()
 
 		assert.Contains(t, body, `id="style-select"`)

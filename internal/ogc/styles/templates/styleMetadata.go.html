@@ -64,6 +64,18 @@
         {{ end }}
         {{ $style := .Params.Metadata.ID }}
         {{ $projection := .Params.Projection }}
+        {{ $collectionOnlyStyle := false }}
+        {{ if .Config.OgcAPI.Maps }}{{ $collectionOnlyStyle = .Config.OgcAPI.Maps.IsCollectionOnlyStyle $style }}{{ end }}
+        {{ $externalStyleId := $style }}
+        {{ if $projection }}{{ $externalStyleId = printf "%s__%s" $style (lower $projection) }}{{ end }}
+        {{ $stylePath := printf "/styles/%s" $externalStyleId }}
+        {{ if .Params.CollectionID }}{{ $stylePath = printf "/collections/%s/styles/%s" .Params.CollectionID $style }}{{ end }}
+        {{ $showLegend := and .Params.Metadata.HasLegend .Config.Resources }}
+        {{ if and $showLegend (not .Params.CollectionID) .Config.OgcAPI.Maps }}
+            {{ if or $collectionOnlyStyle (and (not .Config.OgcAPI.Tiles) (not (.Config.OgcAPI.Maps.IsDatasetStyle $style))) }}
+                {{ $showLegend = false }}
+            {{ end }}
+        {{ end }}
         {{ range $sh_index, $styleFormat := .Params.Metadata.Formats }}
             {{ if eq $styleFormat.Format "mapbox" }}
                 <tr>
@@ -80,18 +92,24 @@
                         Styling
                     </td>
                     <td>
-                        <a href="{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}?f=sld10" aria-label="{{ i18n "View" }} SLD 1.0 Style (OpenGIS Styled Layer Descriptor)">{{ i18n "View" }} SLD 1.0 Style</a>
+                        <a href="{{ $baseUrl }}{{ $stylePath }}?f=sld10" aria-label="{{ i18n "View" }} SLD 1.0 Style (OpenGIS Styled Layer Descriptor)">{{ i18n "View" }} SLD 1.0 Style</a>
                     </td>
                 </tr>
             {{ end }}
             {{/* Add support for more style formats here */}}
         {{ end }}
+        {{ if $showLegend }}
+            <tr>
+                <td class="w-25 text-nowrap fw-bold">
+                    {{ i18n "Legend" }}
+                </td>
+                <td>
+                    <img src="{{ $baseUrl }}{{ $stylePath }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Title }} {{ i18n "Legend" }}"/>
+                </td>
+            </tr>
+        {{ end }}
         </tbody>
     </table>
-    {{ if and .Params.Metadata.Legend .Config.Resources }}
-        <h2>{{ i18n "Legend" }}</h2>
-        <img src="{{ $baseUrl }}/styles/{{ $style }}__{{ lower $projection }}/legend" class="img-fluid" alt="{{ .Params.Metadata.Legend }} {{ i18n "Legend" }}"/>
-    {{ end }}
     </div>
 
 {{ if and .Params.Metadata.Thumbnail .Config.Resources }}

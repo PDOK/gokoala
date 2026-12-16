@@ -3,7 +3,6 @@ package styles
 import (
 	"log"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -14,10 +13,8 @@ import (
 )
 
 const (
-	templatesDir        = "internal/ogc/styles/templates/"
-	stylesPath          = "/styles"
-	stylesCrumb         = "styles/"
-	projectionDelimiter = "__"
+	templatesDir = "internal/ogc/styles/templates/"
+	stylesPath   = "/styles"
 )
 
 var (
@@ -52,11 +49,17 @@ type stylesMetadataTemplateData struct {
 
 	// Projection used by this style
 	Projection string
+
+	CollectionID string
+}
+
+type styleTemplateData struct {
+	config.Style
+	CollectionID string
 }
 
 type Styles struct {
-	engine                *engine.Engine
-	localResourcesHandler http.Handler
+	engine *engine.Engine
 }
 
 func NewStyles(e *engine.Engine) *Styles {
@@ -69,12 +72,23 @@ func NewStyles(e *engine.Engine) *Styles {
 		HasMaps:  e.Config.OgcAPI.Maps != nil,
 	}
 	if hasTiles {
-		setupTilesStyles(e, styles, data)
+		setupTilesStyles(e, data)
 	}
 
-	hasDatasetMap := e.Config.OgcAPI.Maps != nil && e.Config.OgcAPI.Maps.Dataset != nil
+	hasDatasetMap := e.Config.OgcAPI.Styles != nil &&
+		e.Config.OgcAPI.Maps != nil && e.Config.OgcAPI.Maps.Dataset != nil
+	hasCollectionsMap := e.Config.OgcAPI.Styles != nil &&
+		e.Config.OgcAPI.Maps != nil && len(e.Config.OgcAPI.Maps.Collections) > 0
 	if hasTiles || hasDatasetMap {
+		e.Router.Get(stylesPath+"/{style}", styles.Style())
+		e.Router.Get(stylesPath+"/{style}/metadata", styles.Metadata())
 		e.Router.Get(stylesPath+"/{style}/legend", styles.Legend())
+		renderStylesWithoutProjection(e)
+	}
+	if hasCollectionsMap {
+		e.Router.Get("/collections/{collectionId}/styles/{styleId}", styles.CollectionStyle())
+		e.Router.Get("/collections/{collectionId}/styles/{styleId}/metadata", styles.CollectionMetadata())
+		renderCollectionStyles(e)
 	}
 
 	e.RenderTemplatesWithParams(stylesPath,
@@ -90,7 +104,7 @@ func NewStyles(e *engine.Engine) *Styles {
 }
 
 // separate function for setting up Tiles Styles, so Tiles and Maps do not get mixed up
-func setupTilesStyles(e *engine.Engine, styles *Styles, data *stylesTemplateData) {
+func setupTilesStyles(e *engine.Engine, data *stylesTemplateData) {
 	// default style must be the first entry in supported styles
 	if e.Config.OgcAPI.Styles.Default != e.Config.OgcAPI.Styles.SupportedStyles[0].ID {
 		log.Fatalf("default style must be first entry in supported styles. '%s' does not match '%s'",
@@ -108,13 +122,6 @@ func setupTilesStyles(e *engine.Engine, styles *Styles, data *stylesTemplateData
 	data.AllProjections = util.Cast(config.AllTileProjections)
 
 	renderStylesPerProjection(e, supportedProjections)
-
-	e.Router.Get(stylesPath+"/{style}", styles.Style())
-	e.Router.Get(stylesPath+"/{style}/metadata", styles.Metadata())
-
-	if res := e.Config.Resources; res != nil && res.Directory != nil && *res.Directory != "" {
-		styles.localResourcesHandler = http.FileServer(http.Dir(*res.Directory))
-	}
 }
 
 func (s *Styles) Styles() http.HandlerFunc {
@@ -127,181 +134,251 @@ func (s *Styles) Styles() http.HandlerFunc {
 
 func (s *Styles) Style() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		style, styleID := parseStyleParam(r)
-		styleFormat := s.engine.CN.NegotiateFormat(r)
-		var key engine.TemplateKey
-		switch styleFormat {
-		case engine.FormatHTML:
-			key = engine.NewTemplateKey(
-				templatesDir+"style.go.html", engine.WithInstanceName(style), s.engine.WithNegotiatedLanguage(w, r))
-		case engine.FormatMarkdown:
-			key = engine.NewTemplateKey(
-				templatesDir+"style.go.md", engine.WithInstanceName(style), s.engine.WithNegotiatedLanguage(w, r))
+		styleParam := chi.URLParam(r, "style")
+		format := s.engine.CN.NegotiateFormat(r)
+
+		var instanceName, styleID string
+		switch format {
+		case engine.FormatHTML, engine.FormatMarkdown:
+			instanceName, styleID = s.resolveStyle(styleParam, nil)
 		default:
-			var instanceName string
-			if slices.Contains(s.engine.CN.GetSupportedStyleFormats(), styleFormat) {
-				instanceName = style + "." + styleFormat
-			} else {
-				styleFormat = engine.FormatMapboxStyle
-				instanceName = style + "." + engine.FormatMapboxStyle
+			// Use the requested format when it is a supported stylesheet format.
+			// Otherwise, fall back to Mapbox or SLD.
+			if !slices.Contains(s.engine.CN.GetSupportedStyleFormats(), format) {
+				if s.hasMapboxStyle(styleParam) || !s.hasSLDStyle(styleParam) {
+					format = engine.FormatMapboxStyle
+				} else {
+					format = engine.FormatSLD
+				}
 			}
-			key = engine.TemplateKey{
-				Name:         styleID + s.engine.CN.GetStyleFormatExtension(styleFormat),
-				Directory:    s.engine.Config.OgcAPI.Styles.StylesDir,
-				Format:       styleFormat,
-				InstanceName: instanceName,
-				Language:     s.engine.CN.NegotiateLanguage(w, r),
+			instanceName, styleID = s.resolveStyle(styleParam, &format)
+		}
+
+		s.serveStyle(w, r, styleID, instanceName, format)
+	}
+}
+
+func (s *Styles) CollectionStyle() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		collectionID := chi.URLParam(r, "collectionId")
+		styleID := chi.URLParam(r, "styleId")
+		if !s.engine.Config.OgcAPI.Maps.CollectionHasStyle(collectionID, styleID) {
+			engine.RenderProblem(engine.ProblemNotFound, w)
+			return
+		}
+
+		format := s.engine.CN.NegotiateFormat(r)
+		switch format {
+		case engine.FormatHTML, engine.FormatMarkdown:
+		default:
+			if !slices.Contains(s.engine.CN.GetSupportedStyleFormats(), format) {
+				if s.hasSLDStyle(styleID) {
+					format = engine.FormatSLD
+				} else {
+					format = engine.FormatMapboxStyle
+				}
 			}
 		}
-		s.engine.Serve(w, r, engine.ServeTemplate(key))
+
+		instanceName := collectionID + "/" + styleID
+		s.serveStyle(w, r, styleID, instanceName, format)
 	}
 }
 
 func (s *Styles) Metadata() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		style, _ := parseStyleParam(r)
-		key := engine.NewTemplateKey(
-			templatesDir+"styleMetadata.go."+s.engine.CN.NegotiateFormat(r),
-			engine.WithInstanceName(style),
-			s.engine.WithNegotiatedLanguage(w, r))
-		s.engine.Serve(w, r, engine.ServeTemplate(key))
+		styleParam := chi.URLParam(r, "style")
+		instanceName, _ := s.resolveStyle(styleParam, nil)
+		s.serveMetadata(w, r, instanceName)
+	}
+}
+
+func (s *Styles) CollectionMetadata() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		collectionID := chi.URLParam(r, "collectionId")
+		styleID := chi.URLParam(r, "styleId")
+		if !s.engine.Config.OgcAPI.Maps.CollectionHasStyle(collectionID, styleID) {
+			engine.RenderProblem(engine.ProblemNotFound, w)
+			return
+		}
+
+		s.serveMetadata(w, r, collectionID+"/"+styleID)
 	}
 }
 
 func (s *Styles) Legend() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		style := chi.URLParam(r, "style")
-		if s.isMapsDatasetLegend(style) {
-			s.handleMapsDatasetLegend(w, r, style)
+		styleParam := chi.URLParam(r, "style")
+		_, styleID := s.resolveStyle(styleParam, nil)
+
+		maps := s.engine.Config.OgcAPI.Maps
+		style := s.engine.Config.OgcAPI.Styles.GetStyle(styleID)
+		if style == nil || !style.HasLegend() || maps.IsCollectionOnlyStyle(styleID) ||
+			(s.engine.Config.OgcAPI.Tiles == nil && !maps.IsDatasetStyle(styleParam)) {
+			engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
 			return
 		}
-		s.handleTilesStyleLegend(w, r, style)
+		s.engine.ServeResource(w, r, *style.Legend)
 	}
 }
 
-func (s *Styles) isMapsDatasetLegend(style string) bool {
-	maps := s.engine.Config.OgcAPI.Maps
-	return maps != nil && maps.Dataset != nil && maps.Dataset.GetDatasetStyle(style) != nil
-}
-
-func (s *Styles) handleMapsDatasetLegend(w http.ResponseWriter, r *http.Request, style string) {
-	mapStyle := s.engine.Config.OgcAPI.Maps.Dataset.GetDatasetStyle(style)
-	http.ServeFile(w, r, mapStyle.LegendPath)
-}
-
-func (s *Styles) handleTilesStyleLegend(w http.ResponseWriter, r *http.Request, style string) {
-	if s.engine.Config.OgcAPI.Styles == nil || s.engine.Config.OgcAPI.Tiles == nil {
-		engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+style)
-		return
-	}
-	_, styleID := parseStyleParam(r)
-
-	// search matching legend when configured
-	var legend string
-	for _, supportedStyle := range s.engine.Config.OgcAPI.Styles.SupportedStyles {
-		if supportedStyle.ID == styleID && supportedStyle.Legend != nil {
-			legend = *supportedStyle.Legend
-			break
+func (s *Styles) serveStyle(w http.ResponseWriter, r *http.Request, styleID, instanceName, format string) {
+	var key engine.TemplateKey
+	switch format {
+	case engine.FormatHTML, engine.FormatMarkdown:
+		key = engine.NewTemplateKey(
+			templatesDir+"style.go."+format,
+			engine.WithInstanceName(instanceName),
+			s.engine.WithNegotiatedLanguage(w, r))
+	default:
+		key = engine.TemplateKey{
+			Name:         styleID + s.engine.CN.GetStyleFormatExtension(format),
+			Directory:    s.engine.Config.OgcAPI.Styles.StylesDir,
+			Format:       format,
+			InstanceName: instanceName + "." + format,
+			Language:     s.engine.CN.NegotiateLanguage(w, r),
 		}
 	}
-	if s.engine.Config.Resources == nil {
-		engine.RenderProblem(engine.ProblemNotFound, w, "no legends configured")
-		return
-	}
-	if legend == "" {
-		engine.RenderProblem(engine.ProblemNotFound, w, "no legend configured for style "+styleID)
-		return
-	}
-
-	// rewrite legend url to configured legend resource (png file).
-	switch {
-	case s.localResourcesHandler != nil:
-		r.URL.Path = legend
-		s.localResourcesHandler.ServeHTTP(w, r)
-	case s.engine.Config.Resources.URL != nil:
-		legendURL, _ := url.JoinPath(s.engine.Config.Resources.URL.String(), legend)
-		target, _ := url.ParseRequestURI(legendURL)
-		s.engine.ReverseProxy(w, r, target, false, "")
-	default:
-		engine.RenderProblem(engine.ProblemServerError, w, "legend not properly configured")
-	}
+	s.engine.Serve(w, r, engine.ServeTemplate(key))
 }
 
-func parseStyleParam(r *http.Request) (style string, styleID string) {
-	style = chi.URLParam(r, "style")
-	styleID = strings.Split(style, projectionDelimiter)[0]
+func (s *Styles) serveMetadata(w http.ResponseWriter, r *http.Request, instanceName string) {
+	key := engine.NewTemplateKey(
+		templatesDir+"styleMetadata.go."+s.engine.CN.NegotiateFormat(r),
+		engine.WithInstanceName(instanceName),
+		s.engine.WithNegotiatedLanguage(w, r))
+	s.engine.Serve(w, r, engine.ServeTemplate(key))
+}
+
+func (s *Styles) hasSLDStyle(id string) bool {
+	return s.hasFormat(id, engine.FormatSLD)
+}
+
+func (s *Styles) hasMapboxStyle(id string) bool {
+	return s.hasFormat(id, engine.FormatMapboxStyle)
+}
+
+func (s *Styles) hasFormat(id, format string) bool {
+	return s.engine.Config.OgcAPI.Styles != nil &&
+		slices.ContainsFunc(s.engine.Config.OgcAPI.Styles.SupportedStyles, func(style config.Style) bool {
+			return style.ID == id && style.HasFormat(format)
+		})
+}
+
+// resolveStyle determines whether a style needs a projection suffix.
+func (s *Styles) resolveStyle(styleParam string, styleFormat *string) (style, styleID string) {
+	// SLD styles do not use separate styles per projection.
+	switch {
+	case styleFormat != nil && *styleFormat == engine.FormatSLD:
+		return styleParam, styleParam
+	case styleFormat == nil && s.hasSLDStyle(styleParam):
+		return styleParam, styleParam
+	}
+
+	styleID = strings.Split(styleParam, config.StyleProjectionDelimiter)[0]
 
 	// Previously, the API did not utilise separate styles per projection; whereas the current implementation
-	// advertises all possible combinations of available styles and available projections as separate styles.
+	// advertises Mapbox styles for each available projection.
 	// To ensure that the use of style URLs without projection remains possible for previously published APIs,
-	// URLs without an explicit projection are defaulted to the first configured projection.
-	if style == styleID {
-		style += projectionDelimiter + defaultProjection
+	// Mapbox URLs without an explicit projection are defaulted to the first configured projection.
+	style = styleParam
+	if styleParam == styleID {
+		style = styleParam + config.StyleProjectionDelimiter + defaultProjection
 	}
 
 	return style, styleID
 }
 
 func renderStylesPerProjection(e *engine.Engine, supportedProjections []config.SupportedSrs) {
+	// Mapbox styles use Tile projections; other styles keep their original ID.
 	for _, style := range e.Config.OgcAPI.Styles.SupportedStyles {
+		if !style.HasFormat(engine.FormatMapboxStyle) {
+			continue
+		}
 		for _, supportedSrs := range supportedProjections {
 			projection := config.AllTileProjections[supportedSrs.Srs]
-			zoomLevelRange := supportedSrs.ZoomLevelRange
-			styleInstanceID := style.ID + projectionDelimiter + strings.ToLower(projection)
-			styleProjectionBreadcrumb := engine.Breadcrumb{
-				Name: style.Title + " (" + projection + ")",
-				Path: stylesCrumb + styleInstanceID,
-			}
-			data := &stylesMetadataTemplateData{style, projection}
-
-			// Render metadata template (JSON)
-			path := stylesPath + "/" + styleInstanceID + "/metadata"
-			e.RenderTemplatesWithParams(path, data, nil,
-				engine.NewTemplateKey(templatesDir+"styleMetadata.go.json", engine.WithInstanceName(styleInstanceID)))
-
-			// Render metadata template (HTML)
-			styleMetadataBreadcrumbs := stylesBreadcrumbs
-			styleMetadataBreadcrumbs = append(styleMetadataBreadcrumbs, []engine.Breadcrumb{
-				styleProjectionBreadcrumb,
-				{
-					Name: "Metadata",
-					Path: stylesCrumb + styleInstanceID + "/metadata",
-				},
-			}...)
-			e.RenderTemplatesWithParams(path, data, styleMetadataBreadcrumbs,
-				engine.NewTemplateKey(templatesDir+"styleMetadata.go.html", engine.WithInstanceName(styleInstanceID)),
-				engine.NewTemplateKey(templatesDir+"styleMetadata.go.md", engine.WithInstanceName(styleInstanceID)))
-
-			// Add existing style definitions to rendered templates
-			renderStylePerFormat(e, style, styleInstanceID, projection, zoomLevelRange, styleProjectionBreadcrumb)
+			styleInstanceID := style.ID + config.StyleProjectionDelimiter + strings.ToLower(projection)
+			renderStyle(e, style, styleInstanceID, projection, supportedSrs.ZoomLevelRange, engine.FormatMapboxStyle, "")
 		}
 	}
 }
 
-func renderStylePerFormat(e *engine.Engine, style config.Style, styleInstanceID string,
-	projection string, zoomLevelRange config.ZoomLevelRange, styleProjectionBreadcrumb engine.Breadcrumb) {
-
-	for _, styleFormat := range style.Formats {
-		formatExtension := e.CN.GetStyleFormatExtension(styleFormat.Format)
-		styleKey := engine.TemplateKey{
-			Name:         style.ID + formatExtension,
-			Directory:    e.Config.OgcAPI.Styles.StylesDir,
-			Format:       styleFormat.Format,
-			InstanceName: styleInstanceID + "." + styleFormat.Format,
+func renderStylesWithoutProjection(e *engine.Engine) {
+	for _, style := range e.Config.OgcAPI.Styles.SupportedStyles {
+		maps := e.Config.OgcAPI.Maps
+		// Collection-only styles are not advertised at the global level.
+		if maps.IsCollectionOnlyStyle(style.ID) {
+			continue
 		}
-		path := stylesPath + "/" + styleInstanceID
+		// Maps stylesheets are currently assumed to use SLD.
+		if style.HasFormat(engine.FormatSLD) {
+			renderStyle(e, style, style.ID, "", config.ZoomLevelRange{}, engine.FormatSLD, "")
+		}
+	}
+}
 
-		// Render template (JSON)
-		e.RenderTemplatesWithParams(path, struct {
-			Projection     string
-			ZoomLevelRange config.ZoomLevelRange
-		}{Projection: projection, ZoomLevelRange: zoomLevelRange}, nil, styleKey)
+func renderCollectionStyles(e *engine.Engine) {
+	for _, collection := range e.Config.OgcAPI.Maps.Collections {
+		for _, ref := range collection.GetStyles() {
+			style := e.Config.OgcAPI.Styles.GetStyle(ref.ID)
+			if style == nil {
+				log.Fatalf("style %q for maps collection %q is not configured in ogcApi.styles", ref.ID, collection.ID)
+			}
+			if style.HasFormat(engine.FormatSLD) {
+				renderStyle(e, *style, collection.ID+"/"+style.ID, "", config.ZoomLevelRange{}, engine.FormatSLD, collection.ID)
+			}
+		}
+	}
+}
 
-		// Render template (HTML/Markdown)
-		styleBreadCrumbs := stylesBreadcrumbs
-		styleBreadCrumbs = append(styleBreadCrumbs, styleProjectionBreadcrumb)
-		e.RenderTemplatesWithParams(path, style, styleBreadCrumbs,
-			engine.NewTemplateKey(templatesDir+"style.go.html", engine.WithInstanceName(styleInstanceID)),
-			engine.NewTemplateKey(templatesDir+"style.go.md", engine.WithInstanceName(styleInstanceID)))
+func renderStyle(e *engine.Engine, style config.Style, styleInstanceID string,
+	projection string, zoomLevelRange config.ZoomLevelRange, format, collectionID string) {
+	style.Formats = []config.StyleFormat{{Format: format}}
+	title := style.Title
+	if projection != "" {
+		title += " (" + projection + ")"
+	}
+	path, breadcrumbs := stylePathAndBreadcrumbs(style.ID, styleInstanceID, collectionID)
+	styleBreadcrumb := engine.Breadcrumb{Name: title, Path: strings.TrimPrefix(path, "/")}
+	data := &stylesMetadataTemplateData{Metadata: style, Projection: projection, CollectionID: collectionID}
+	metadataPath := path + "/metadata"
+	// Render template (metadata)
+	e.RenderTemplatesWithParams(metadataPath, data, nil,
+		engine.NewTemplateKey(templatesDir+"styleMetadata.go.json", engine.WithInstanceName(styleInstanceID)))
+	metadataBreadcrumbs := append(append([]engine.Breadcrumb{}, breadcrumbs...), styleBreadcrumb,
+		engine.Breadcrumb{Name: "Metadata", Path: strings.TrimPrefix(metadataPath, "/")})
+	e.RenderTemplatesWithParams(metadataPath, data, metadataBreadcrumbs,
+		engine.NewTemplateKey(templatesDir+"styleMetadata.go.html", engine.WithInstanceName(styleInstanceID)),
+		engine.NewTemplateKey(templatesDir+"styleMetadata.go.md", engine.WithInstanceName(styleInstanceID)))
+
+	formatExtension := e.CN.GetStyleFormatExtension(format)
+	styleKey := engine.TemplateKey{
+		Name:         style.ID + formatExtension,
+		Directory:    e.Config.OgcAPI.Styles.StylesDir,
+		Format:       format,
+		InstanceName: styleInstanceID + "." + format,
+	}
+	// Render template (stylesheet)
+	e.RenderTemplatesWithParams(path, struct {
+		Projection     string
+		ZoomLevelRange config.ZoomLevelRange
+	}{Projection: projection, ZoomLevelRange: zoomLevelRange}, nil, styleKey)
+
+	// Render template (HTML/Markdown)
+	styleBreadCrumbs := append(append([]engine.Breadcrumb{}, breadcrumbs...), styleBreadcrumb)
+	e.RenderTemplatesWithParams(path, &styleTemplateData{Style: style, CollectionID: collectionID}, styleBreadCrumbs,
+		engine.NewTemplateKey(templatesDir+"style.go.html", engine.WithInstanceName(styleInstanceID)),
+		engine.NewTemplateKey(templatesDir+"style.go.md", engine.WithInstanceName(styleInstanceID)))
+}
+
+func stylePathAndBreadcrumbs(styleID, instanceID, collectionID string) (string, []engine.Breadcrumb) {
+	if collectionID == "" {
+		return stylesPath + "/" + instanceID, stylesBreadcrumbs
+	}
+
+	return "/collections/" + collectionID + stylesPath + "/" + styleID, []engine.Breadcrumb{
+		{Name: "Collections", Path: "collections"},
+		{Name: collectionID, Path: "collections/" + collectionID},
+		{Name: "Styles", Path: "collections/" + collectionID + stylesPath},
 	}
 }
