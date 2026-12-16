@@ -1,1 +1,4 @@
 <div class="maps-area" tabindex="0"></div>
+@if (scaleWarning(); as warning) {
+  <div class="scale-warning" role="status">{{ warning }}</div>
+}

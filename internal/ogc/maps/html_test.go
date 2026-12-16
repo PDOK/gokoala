@@ -111,6 +111,36 @@ func TestMapsHTML(t *testing.T) {
 			require.Len(t, match, 2)
 			requireBBoxWithinTolerance(t, tt.wantBbox, match[1], 1e-6)
 			assert.Contains(t, body, `transparent="`+strconv.FormatBool(tt.wantTransparent)+`"`)
+			assert.Contains(t, body, `id="format-select"`)
+			assert.Contains(t, body, `mm-per-pixel="0.28"`)
+			assert.Contains(t, body, `min-scale-denominator="1000"`)
+			assert.Contains(t, body, `max-scale-denominator="5000000"`)
+			assert.Regexp(t, `min="0.07"\s+max="1.12"`, body)
+			assert.Equal(t, tt.wantTransparent, regexp.MustCompile(`name="transparent"\s+checked`).MatchString(body))
 		})
 	}
+}
+
+func TestMapsHTMLStyleSwitcher(t *testing.T) {
+	t.Run("single style has no switcher", func(t *testing.T) {
+		router := newTestRouter(t, newMockWMS(t).URL, nil)
+		body := doGet(router, "/collections/"+testCollection+"/map?f=html", "text/html").Body.String()
+
+		assert.NotContains(t, body, `id="style-select"`)
+	})
+
+	t.Run("multiple styles", func(t *testing.T) {
+		e := newTestEngine(t, newMockWMS(t).URL)
+		e.Config.OgcAPI.Styles.SupportedStyles = append(e.Config.OgcAPI.Styles.SupportedStyles,
+			config.Style{ID: "other-style", Title: "Other style", Formats: []config.StyleFormat{{Format: "sld10"}}})
+		layer := &e.Config.OgcAPI.Maps.Collections[0].Layers[0]
+		layer.Styles = append(layer.Styles, config.MapStyle{ID: "other-style", BackendStyleName: "other"})
+		NewMaps(e)
+		router := e.Router
+		body := doGet(router, "/collections/"+testCollection+"/styles/other-style/map?f=html", "text/html").Body.String()
+
+		assert.Contains(t, body, `id="style-select"`)
+		assert.Contains(t, body, `<option value="`+testStyle+`">Test style</option>`)
+		assert.Contains(t, body, `<option value="other-style" selected>Other style</option>`)
+	})
 }

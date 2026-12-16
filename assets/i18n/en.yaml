@@ -169,6 +169,13 @@ LessPropertyFilters: Show fewer filters
 CQLFilterPlaceholder: Enter a CQL filter expression, e.g. name = 'foo'
 ShowExample: Show example
 Filters: Filters
+DefaultStyle: Default
+ScaleBelowMin: Zoomed in beyond the minimum scale
+ScaleAboveMax: Zoomed out beyond the maximum scale
+MMPerPixel: mm/pixel
+OutputFormat: Format
+Transparent: Transparent
+ShowBackground: Background map
 Fields: Fields
 
 # Schema page
