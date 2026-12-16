@@ -75,8 +75,8 @@ func (g *GeoPackage) Extract(table config.FeatureTable, fields []string, externa
 		    st_miny(castautomagic(%[4]s)) as bbox_miny,
 		    st_maxx(castautomagic(%[4]s)) as bbox_maxx,
 		    st_maxy(castautomagic(%[4]s)) as bbox_maxy,
-		    st_geometrytype(castautomagic(%[4]s)) as geom_type,
-		    st_astext(st_pointonsurface(castautomagic(%[4]s))) as geometry,
+		    st_geometrytype(casttoxy(castautomagic(%[4]s))) as geom_type,
+		    st_astext(st_pointonsurface(casttoxy(castautomagic(%[4]s)))) as geometry,
 		    %[1]s -- all feature specific fields and any fields for external_fid
 		from %[2]s
 		%[5]s

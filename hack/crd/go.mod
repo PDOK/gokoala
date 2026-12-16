@@ -1,6 +1,6 @@
 module crd
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/PDOK/gokoala v0.0.0
