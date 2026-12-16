@@ -47,7 +47,7 @@ export function coerceBooleanProperty(value: any): boolean {
 export function exhaustiveGuard(_value: never): never {
   throw new Error(`ERROR! Reached forbidden guard function with unexpected value: ${JSON.stringify(_value)}`)
 }
-
+const AMERSFOORT_CENTER = [155000, 463000]
 export type BackgroundMap = 'BRT' | 'OSM'
 export enum InitialView {
   HIDDEN = 'HIDDEN',
@@ -127,6 +127,7 @@ export class FeatureViewComponent implements OnChanges, AfterViewInit, OnDestroy
   private _initializationQueued = false
   private _loadSub?: Subscription
   private _listenersAdded = false
+  private _featuresLoaded = false
 
   private _destroy$ = new Subject<void>()
 
@@ -190,6 +191,7 @@ export class FeatureViewComponent implements OnChanges, AfterViewInit, OnDestroy
         this.changeView()
         this.loadFeatures(this.features)
         this.loadBackground()
+        this._featuresLoaded = true
       })
   }
 
@@ -206,7 +208,6 @@ export class FeatureViewComponent implements OnChanges, AfterViewInit, OnDestroy
   }
 
   viewToCenter() {
-    const AMERSFOORT_CENTER = [155000, 463000]
     this.init()
     this._view = new View({
       projection: getRijksdriehoek().projection,
@@ -349,7 +350,7 @@ export class FeatureViewComponent implements OnChanges, AfterViewInit, OnDestroy
       throw new Error(msg)
     }
     const currentResolution = this._view.getResolution() ?? throwUndefinedError('Current resolution is not defined')
-    const currentCenter = this._view.getCenter() ?? [155000, 463000] // use amersfoort center
+    const currentCenter = this._view.getCenter() ?? transform([155000, 463000], getRijksdriehoek().projection, currentProjection) // transform amersfoort center properly
     const newCenter = transform(currentCenter, currentProjection, newProjection) ?? [0, 0]
     const currentRotation = this._view.getRotation() ?? 0
     const currentMPU = currentProjection?.getMetersPerUnit() ?? throwUndefinedError('Current meters-per-unit is not defined')
@@ -458,7 +459,7 @@ export class FeatureViewComponent implements OnChanges, AfterViewInit, OnDestroy
       const size = this.map.getSize()
       const extent = this.map.getView().calculateExtent(size)
       const polygon = fromExtent(extent) as Geometry
-      if (this.mode === 'auto') {
+      if (this.mode === 'auto' && this._featuresLoaded) {
         emitBox(this.map, polygon, this.box)
       }
     })
