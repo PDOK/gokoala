@@ -16,17 +16,12 @@ import { Map as OLMap, View } from 'ol'
 import { defaults as defaultControls } from 'ol/control'
 import { Extent } from 'ol/extent'
 import ImageLayer from 'ol/layer/Image'
-import {
-  addCoordinateTransforms,
-  addEquivalentProjections,
-  equivalent,
-  get as getProjection,
-  getPointResolution,
-  getTransform,
-  Projection,
-} from 'ol/proj'
+import { get as getProjection, getPointResolution, Projection } from 'ol/proj'
 import OGCMapSource from 'ol/source/OGCMap'
-import { getRijksdriehoek, initProj4WithTilesDefaults } from '../shared/model/map-projection'
+import { register } from 'ol/proj/proj4'
+import proj4 from 'proj4'
+import { getRijksdriehoek, initProj4WithDynamicCrs, initProj4WithTilesDefaults } from '../shared/model/map-projection'
+import { CrsMap } from '../shared/model/crs-map'
 import { NgChanges } from '../vectortile-view/vectortile-view.component'
 import { BackgroundMap, brtLayer, osmLayer } from '../shared/model/background-map'
 
@@ -52,6 +47,8 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() mapUrl!: string
   @Input() crs: string = EPSG_PREFIX + RD_NEW_SRID
   @Input() bbox: string | undefined
+  @Input({ transform: (value: CrsMap | string): CrsMap => (typeof value === 'string' ? JSON.parse(value) : value) })
+  crsMap: CrsMap = {}
   @Input() format: MapFormat = 'png'
   @Input() backgroundMap: BackgroundMap = 'OSM'
   @Input({ transform: booleanAttribute }) transparent = true
@@ -167,7 +164,7 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   private setLayers(projection: Projection) {
     this.map.getLayers().clear()
-    this.loadBackground(projection)
+    this.loadBackground()
     this.map.addLayer(
       new ImageLayer({
         source: new OGCMapSource({
@@ -181,12 +178,8 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
     )
   }
 
-  private loadBackground(projection: Projection) {
+  private loadBackground() {
     if (!this.showBackground) {
-      return
-    }
-    if (this.backgroundMap === 'BRT' && !equivalent(projection, getRijksdriehoek().projection)) {
-      this.logger.warn(`The BRT background map is unavailable in CRS ${this.crs}.`)
       return
     }
     const layer = this.backgroundMap === 'BRT' ? brtLayer(getRijksdriehoek()) : osmLayer()
@@ -194,38 +187,23 @@ export class MapsViewComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   private getMapProjection(crs: string): Projection | undefined {
-    if (crs === CRS84_URI) {
-      return getProjection(CRS84_URI) ?? undefined
-    }
-    const srid = crs.startsWith(EPSG_URI_PREFIX) ? crs.substring(EPSG_URI_PREFIX.length) : crs.replace(EPSG_PREFIX, '')
-    const uri = EPSG_URI_PREFIX + srid
-    // register shared projection definitions (RD, ETRS89), normally only done by MapProjection
     initProj4WithTilesDefaults(this.logger)
-    const existing = getProjection(uri)
-    if (existing) {
-      return existing
-    }
+    initProj4WithDynamicCrs(this.crsMap, this.logger)
 
-    const epsgProjection = srid === RD_NEW_SRID ? getRijksdriehoek().projection : getProjection(EPSG_PREFIX + srid)
-    if (!epsgProjection) {
+    const code = crs === CRS84_URI ? 'EPSG:4326' : crs.replace(EPSG_URI_PREFIX, EPSG_PREFIX)
+    const uri = crs === CRS84_URI ? CRS84_URI : code.replace(EPSG_PREFIX, EPSG_URI_PREFIX)
+    const definition = proj4.defs(code)
+    if (!definition) {
       return undefined
     }
-    // ol needs degrees, proj gives 'degree'
-    const units = (epsgProjection.getUnits() as string) === 'degree' ? 'degrees' : epsgProjection.getUnits()
-    const uriProjection = new Projection({
-      code: uri,
-      units: units,
-      extent: epsgProjection.getExtent(),
-      axisOrientation: epsgProjection.getAxisOrientation(),
-      global: epsgProjection.isGlobal(),
-      getPointResolution: epsgProjection.getPointResolutionFunc(),
-    })
-    addEquivalentProjections([epsgProjection, uriProjection])
-    // Equivalent aliases do not inherit transforms to other projections.
-    for (const code of ['EPSG:4326', 'EPSG:3857']) {
-      addCoordinateTransforms(uriProjection, code, getTransform(epsgProjection, code), getTransform(code, epsgProjection))
+    proj4.defs(uri, definition)
+    register(proj4)
+
+    const projection = getProjection(uri) ?? undefined
+    if (code === EPSG_PREFIX + RD_NEW_SRID) {
+      projection?.setExtent(getRijksdriehoek().projection.getExtent())
     }
-    return uriProjection
+    return projection
   }
 
   private parseBbox(bbox: string | undefined): Extent | undefined {

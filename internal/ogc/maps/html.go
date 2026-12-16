@@ -1,13 +1,16 @@
 package maps
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/PDOK/gokoala/config"
 	"github.com/PDOK/gokoala/internal/engine"
+	"github.com/PDOK/gokoala/internal/ogc/features"
 	"github.com/PDOK/gokoala/internal/ogc/features/domain"
+	"github.com/PDOK/gokoala/internal/ogc/features/proj"
 	"github.com/twpayne/go-geom"
 )
 
@@ -33,7 +36,8 @@ var (
 )
 
 type htmlMaps struct {
-	engine *engine.Engine
+	engine   *engine.Engine
+	projJSON string
 }
 
 type styleOption struct {
@@ -56,6 +60,9 @@ type mapsPage struct {
 	MaxMMPerPixel float64
 
 	Styles []styleOption
+
+	SupportedSrs []config.MapsSupportedSrs
+	ProjJSON     string
 }
 
 // newHTMLMaps render the requested as HTML or Markdown
@@ -65,7 +72,8 @@ func newHTMLMaps(e *engine.Engine) *htmlMaps {
 	e.ParseTemplate(mapsMDKey)
 
 	return &htmlMaps{
-		engine: e,
+		engine:   e,
+		projJSON: features.ConvertProjJSONBySRIDtoString(getProjJSONBySRID(e.Config.OgcAPI.Maps)),
 	}
 }
 
@@ -87,6 +95,8 @@ func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, 
 		style := collection.GetStyle(request.style)
 		breadcrumbs, pageContent = hm.toViewerPage(collection, style, request.resolved.crs, request.resolved.bbox)
 	}
+	pageContent.SupportedSrs = hm.supportedSrs(request.mapType, collection)
+	pageContent.ProjJSON = hm.projJSON
 	pageContent.Transparent = request.transparent
 	pageContent.Styles = hm.styleOptions(request.mapType, collection)
 	pageContent.MMPerPixel = request.resolved.mmPerPixel
@@ -98,6 +108,44 @@ func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, 
 	hm.engine.RenderAndServe(w, r,
 		engine.ExpandTemplateKey(mapsByFormat[format], hm.engine.CN.NegotiateLanguage(w, r)),
 		pageContent, breadcrumbs, nil)
+}
+
+func getProjJSONBySRID(maps *config.OgcAPIMaps) map[int]string {
+	var supportedSrs []config.MapsSupportedSrs
+	if maps.Dataset != nil {
+		supportedSrs = append(supportedSrs, maps.Dataset.SupportedSrs...)
+	}
+	for _, collection := range maps.Collections {
+		supportedSrs = append(supportedSrs, collection.SupportedSrs...)
+	}
+
+	result := make(map[int]string)
+	for _, supported := range supportedSrs {
+		srid, err := domain.EpsgToSrid(supported.Srs)
+		if err != nil {
+			log.Printf("Warning: invalid supported map CRS %q: %v", supported.Srs, err)
+			continue
+		}
+		if _, exists := result[int(srid)]; exists {
+			continue
+		}
+		projJSON, err := proj.ExecProjInfo(supported.Srs)
+		if err != nil {
+			log.Printf("Warning: failed to get proj info for %s: %v", supported.Srs, err)
+			continue
+		}
+		result[int(srid)] = projJSON
+	}
+
+	return result
+}
+
+func (hm *htmlMaps) supportedSrs(mapType MapType, collection config.MapsCollection) []config.MapsSupportedSrs {
+	if mapType == DatasetMap {
+		return hm.engine.Config.OgcAPI.Maps.Dataset.SupportedSrs
+	}
+
+	return collection.SupportedSrs
 }
 
 // styleOptions returns the styles a user can switch between, nothing when there's no real choice.

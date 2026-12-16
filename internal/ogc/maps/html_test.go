@@ -115,7 +115,7 @@ func TestMapsHTML(t *testing.T) {
 			assert.Contains(t, body, `mm-per-pixel="0.28"`)
 			assert.Contains(t, body, `min-scale-denominator="1000"`)
 			assert.Contains(t, body, `max-scale-denominator="5000000"`)
-			assert.Contains(t, body, `min="0.07" max="1.12"`)
+			assert.Regexp(t, `min="0.07"\s+max="1.12"`, body)
 			assert.Equal(t, tt.wantTransparent, regexp.MustCompile(`name="transparent"\s+checked`).MatchString(body))
 		})
 	}

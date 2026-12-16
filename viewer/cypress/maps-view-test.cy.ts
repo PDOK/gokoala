@@ -82,11 +82,13 @@ describe('map backgrounds', () => {
     })
   }
 
-  it('keeps the map when BRT does not support the output CRS', () => {
+  it('shows BRT reprojected below the map in another output CRS', () => {
     mountMapsComponent(ETRS89_LAEA_URI, 'https://test/collections/foo/map', '3000000,3800000,3400000,4100000', true, 'BRT').then(
       ({ component }) => {
-        expect(component.map.getLayers().getLength()).to.equal(1)
+        expect(component.map.getLayers().getLength()).to.equal(2)
         expect(component.map.getView().getProjection().getCode()).to.equal(ETRS89_LAEA_URI)
+        const rdCenter = transform([155000, 463000], 'EPSG:28992', ETRS89_LAEA_URI)
+        expect(rdCenter).to.not.deep.equal([155000, 463000])
       }
     )
     cy.wait('@map')

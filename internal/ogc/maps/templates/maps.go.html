@@ -56,12 +56,27 @@
                   </div>
                 </div>
                 {{ end }}
+                <!-- projection -->
+                <div class="row mb-2">
+                  <label for="crs-select" class="col-sm-4 col-form-label"><abbr title="{{ i18n "CrsAbbr" }}">CRS</abbr></label>
+                  <div class="col-sm-8">
+                    <select id="crs-select" name="crs" class="form-select" autocomplete="off">
+                      <option value="http://www.opengis.net/def/crs/OGC/1.3/CRS84">http://www.opengis.net/def/crs/OGC/1.3/CRS84</option>
+                      {{ range $supported := .Params.SupportedSrs }}
+                        {{ $crs := printf "http://www.opengis.net/def/crs/EPSG/0/%s" (trimPrefix "EPSG:" $supported.Srs) }}
+                        <option value="{{ $crs }}"{{ if eq $crs $.Params.CRS }} selected{{ end }}>{{ $crs }}</option>
+                      {{ end }}
+                    </select>
+                  </div>
+                </div>
                 <!-- mm per pixel -->
                 <div class="row mb-2">
                   <label for="mm-per-pixel" class="col-sm-4 col-form-label">{{ i18n "MMPerPixel" }}</label>
                   <div class="col-sm-8">
                     <input id="mm-per-pixel" name="mm-per-pixel" type="number" class="form-control"
-                           step="any"{{ if .Params.MinMMPerPixel }} min="{{ .Params.MinMMPerPixel }}"{{ end }}{{ if .Params.MaxMMPerPixel }} max="{{ .Params.MaxMMPerPixel }}"{{ end }}
+                           step="0.1"
+                            {{ if .Params.MinMMPerPixel }}min="{{ .Params.MinMMPerPixel }}"{{ end }}
+                            {{ if .Params.MaxMMPerPixel }} max="{{ .Params.MaxMMPerPixel }}"{{ end }}
                            value="{{ .Params.MMPerPixel }}">
                   </div>
                 </div>
@@ -76,7 +91,7 @@
                   </div>
                 </div>
                 <!-- transparency -->
-                <div class="row mb-2">
+                <div class="row mb-2" id="transparent-row">
                   <label for="transparent" class="col-sm-4 col-form-label">{{ i18n "Transparent" }}</label>
                   <div class="col-sm-8 d-flex align-items-center">
                     <div class="form-check form-switch mb-0">
@@ -86,7 +101,7 @@
                   </div>
                 </div>
                 <!-- background -->
-                <div class="row mb-2">
+                <div class="row mb-2" id="show-background-row">
                   <label for="show-background" class="col-sm-4 col-form-label">{{ i18n "ShowBackground" }}</label>
                   <div class="col-sm-8 d-flex align-items-center">
                     <div class="form-check form-switch mb-0">
@@ -105,6 +120,7 @@
       <app-maps-view id="mapsviewer" class="card"
         map-url="{{ .Config.BaseURL }}{{ if .Params.Dataset }}{{ if .Params.StyleID }}/styles/{{ .Params.StyleID }}{{ end }}{{ else }}/collections/{{ .Params.CollectionID }}{{ if .Params.StyleID }}/styles/{{ .Params.StyleID }}{{ end }}{{ end }}/map"
         crs="{{ .Params.CRS }}"
+        crs-map="{{ .Params.ProjJSON }}"
         background-map="{{ .Config.OgcAPI.Maps.Basemap }}"
         transparent="{{ .Params.Transparent }}"
         mm-per-pixel="{{ .Params.MMPerPixel }}"
@@ -128,14 +144,24 @@
           url.pathname = url.pathname.replace(/(\/styles\/[^/]+)?\/map\/?$/, suffix)
           window.history.replaceState({}, '', url)
         })
+        document.getElementById('crs-select').addEventListener('change', (event) => {
+          const url = new URL(window.location.href)
+          url.searchParams.set('crs', event.target.value)
+          window.location.href = url
+        })
         const transparentInput = document.getElementById('transparent')
         let transparentChoice = transparentInput.checked
+        const backgroundInput = document.getElementById('show-background')
+        let backgroundChoice = backgroundInput.checked
         document.getElementById('format-select').addEventListener('change', (event) => {
           const jpeg = event.target.value === 'jpeg'
           viewer.setAttribute('format', event.target.value)
-          transparentInput.disabled = jpeg
+          document.getElementById('transparent-row').classList.toggle('d-none', jpeg)
           transparentInput.checked = jpeg ? false : transparentChoice
           viewer.setAttribute('transparent', transparentInput.checked)
+          document.getElementById('show-background-row').classList.toggle('d-none', jpeg)
+          backgroundInput.checked = jpeg ? false : backgroundChoice
+          viewer.setAttribute('show-background', backgroundInput.checked)
         })
         transparentInput.addEventListener('change', (event) => {
           transparentChoice = event.target.checked
@@ -153,7 +179,8 @@
           url.searchParams.set('mm-per-pixel', event.target.value)
           window.history.replaceState({}, '', url)
         })
-        document.getElementById('show-background').addEventListener('change', (event) => {
+        backgroundInput.addEventListener('change', (event) => {
+          backgroundChoice = event.target.checked
           viewer.setAttribute('show-background', event.target.checked)
         })
       </script>
