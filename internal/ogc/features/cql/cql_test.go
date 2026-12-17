@@ -3067,3 +3067,28 @@ func assertValidSQLiteQuery(t *testing.T, result *SQLResult) {
 	}
 	require.NoError(t, rows.Err())
 }
+
+func TestPostgresIntegerColumnComparisonWithoutCast(t *testing.T) {
+	queryables := []domain.Field{
+		{Name: "small", Type: "smallint"}, {Name: "int", Type: "integer"},
+		{Name: "big", Type: "bigint"}, {Name: "txt", Type: "text"}, {Name: "dbl", Type: "double precision"},
+	}
+	tests := []struct{ cql, expected string }{
+		{"int = 7", "\"int\" = @cql_bcde"},
+		{"big >= 7", "\"big\" >= @cql_bcde"},
+		{"small = 7", "\"small\" = @cql_bcde"},
+		{"small = 40000", "cast (\"small\" as numeric) = @cql_bcde"},  // out of range
+		{"int = 3000000000", "cast (\"int\" as numeric) = @cql_bcde"}, // out of range
+		{"int = 7.5", "cast (\"int\" as numeric) = @cql_bcde"},        // not an integer
+		{"int = '007'", "cast (\"int\" as numeric) = @cql_bcde"},      // string needs conversion
+		{"txt = 7", "cast (\"txt\" as numeric) = @cql_bcde"},          // text column
+		{"dbl = 7", "cast (\"dbl\" as numeric) = @cql_bcde"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.cql, func(t *testing.T) {
+			actual, err := ParseToSQL(tt.cql, NewPostgresListener(&util.MockRandomizer{}, queryables, 0, domain.AxisOrderXY, geospatial.Features, cqlConfigAllEnabled))
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, actual.SQL)
+		})
+	}
+}
