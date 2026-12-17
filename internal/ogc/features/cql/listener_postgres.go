@@ -2,6 +2,7 @@ package cql
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/PDOK/gokoala/config"
@@ -52,7 +53,7 @@ func (l *PostgresListener) ExitBinaryComparisonPredicate(ctx *parser.BinaryCompa
 
 	// when comparing numbers, cast the column to numeric to avoid getting incorrect results.
 	// This can occur when a column with numeric values is incorrectly defined as a TEXT column.
-	if l.isNumericParam(right, postgres.NamedParamSymbolPgx) {
+	if l.isNumericParam(right, postgres.NamedParamSymbolPgx) && !l.isIntegerComparison(left, right) {
 		left = "cast (" + left + " as numeric)"
 	}
 
@@ -346,6 +347,33 @@ func (l *PostgresListener) isNumericColumn(column string) bool {
 		if q.Name == name {
 			return q.IsNumeric()
 		}
+	}
+	return false
+}
+
+func (l *PostgresListener) isIntegerComparison(column string, namedParam string) bool {
+	val, ok := l.lookupNamedParam(namedParam, postgres.NamedParamSymbolPgx)
+	if !ok {
+		return false
+	}
+	num, ok := val.(int64) // only integer literals, strings like '007' still need a cast
+	if !ok {
+		return false
+	}
+	name := strings.Trim(column, "\"")
+	for _, q := range l.queryables {
+		if q.Name != name {
+			continue
+		}
+		switch strings.ToLower(strings.ReplaceAll(q.Type, " ", "")) {
+		case "smallint", "int2":
+			return num >= math.MinInt16 && num <= math.MaxInt16
+		case "integer", "int", "int4":
+			return num >= math.MinInt32 && num <= math.MaxInt32
+		case "bigint", "int8":
+			return true
+		}
+		return false
 	}
 	return false
 }
