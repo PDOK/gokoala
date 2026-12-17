@@ -29,9 +29,20 @@ func InitConnectionPool(ctx context.Context, connectionString string) (*pgxpool.
 
 	// create extensions if they don't exist
 	for _, ext := range postgresExtensions {
-		_, err = conn.Exec(ctx, `create extension if not exists `+ext+`;`)
+		var exists bool
+		err = conn.QueryRow(ctx, `select exists (select 1 from pg_extension where extname = $1)`, ext).Scan(&exists)
 		if err != nil {
-			return nil, fmt.Errorf("error creating %s extension: %w", ext, err)
+			return nil, fmt.Errorf("checking PostgreSQL extension %q: %w", ext, err)
+		}
+		if !exists {
+			_, err = conn.Exec(ctx, `create extension if not exists `+ext+`;`)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"required PostgreSQL extension %q is missing and could not be created; "+
+						"install it beforehand or grant the connection role permission to create extensions: %w",
+					ext, err,
+				)
+			}
 		}
 	}
 
@@ -42,11 +53,28 @@ func InitConnectionPool(ctx context.Context, connectionString string) (*pgxpool.
 		common.IgnoreAccentAndCaseCollation: "und-u-ks-level1",
 	}
 	for collation, locale := range collations {
-		_, err = conn.Exec(ctx, fmt.Sprintf(
-			`create collation if not exists %s (provider = icu, locale = '%s', deterministic = false);`,
-			collation, locale))
+		var exists bool
+		err = conn.QueryRow(ctx, `select exists (
+               select 1
+               from pg_collation c
+               join pg_namespace n on n.oid = c.collnamespace
+               where c.collname = lower($1)
+                 and n.nspname = current_schema()
+           )`, collation).Scan(&exists)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("checking PostgreSQL collation %q: %w", collation, err)
+		}
+		if !exists {
+			_, err = conn.Exec(ctx, fmt.Sprintf(
+				`create collation if not exists %s (provider = icu, locale = '%s', deterministic = false);`,
+				collation, locale))
+			if err != nil {
+				return nil, fmt.Errorf(
+					"required PostgreSQL collation %q is missing and could not be created; "+
+						"create it beforehand or grant the connection role permission to create collations: %w",
+					collation, err,
+				)
+			}
 		}
 	}
 
