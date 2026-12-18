@@ -15,11 +15,6 @@ var postgresExtensions = []string{"unaccent"}
 
 // InitConnectionPool initializes a connection pool for the given connection string and runs setup queries.
 func InitConnectionPool(ctx context.Context, connectionString string) (*pgxpool.Pool, error) {
-	pool, err := newReadOnlyConnectionPool(ctx, connectionString)
-	if err != nil {
-		return nil, err
-	}
-
 	// only for setup purposes, we want client requests to use the read-only connection pool!
 	conn, err := newWriteableConnection(ctx, connectionString)
 	if err != nil {
@@ -55,12 +50,11 @@ func InitConnectionPool(ctx context.Context, connectionString string) (*pgxpool.
 	for collation, locale := range collations {
 		var exists bool
 		err = conn.QueryRow(ctx, `select exists (
-               select 1
-               from pg_collation c
-               join pg_namespace n on n.oid = c.collnamespace
-               where c.collname = lower($1)
-                 and n.nspname = current_schema()
-           )`, collation).Scan(&exists)
+			select 1
+			from pg_catalog.pg_collation c
+			where c.collname = lower($1)
+			  and pg_catalog.pg_collation_is_visible(c.oid)
+		)`, collation).Scan(&exists)
 		if err != nil {
 			return nil, fmt.Errorf("checking PostgreSQL collation %q: %w", collation, err)
 		}
@@ -78,7 +72,7 @@ func InitConnectionPool(ctx context.Context, connectionString string) (*pgxpool.
 		}
 	}
 
-	return pool, nil
+	return newReadOnlyConnectionPool(ctx, connectionString)
 }
 
 // newReadOnlyConnectionPool creates a connection pool for the given connection string with read-only connections.

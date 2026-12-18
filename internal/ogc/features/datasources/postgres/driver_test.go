@@ -23,7 +23,7 @@ func TestInitConnectionPoolWithReadOnlyRole(t *testing.T) {
 			Image:        "docker.io/imresamu/postgis:16-3.5-bookworm",
 			Env:          map[string]string{"POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "postgres"},
 			ExposedPorts: []string{"5432/tcp"},
-			WaitingFor:   wait.ForLog("PostgreSQL init process complete; ready for start up."),
+			WaitingFor:   wait.ForListeningPort("5432/tcp"),
 		},
 		Started: true,
 	})
@@ -77,6 +77,21 @@ func TestInitConnectionPoolWithReadOnlyRole(t *testing.T) {
 	err = readerPool.QueryRow(ctx, `show transaction_read_only`).Scan(&transactionReadOnly)
 	require.NoError(t, err)
 	require.Equal(t, "on", transactionReadOnly)
+
+	t.Run("collations in a later search path schema", func(t *testing.T) {
+		_, err := adminConn.Exec(ctx, `
+			create schema features_data;
+			grant usage on schema features_data to gokoala_reader`)
+		require.NoError(t, err)
+
+		pool, err := InitConnectionPool(ctx, readerConnectionString+
+			"&search_path=features_data,public&default_transaction_read_only=on")
+		require.NoError(t, err)
+		t.Cleanup(pool.Close)
+		var schema string
+		require.NoError(t, pool.QueryRow(ctx, `select current_schema()`).Scan(&schema))
+		require.Equal(t, "features_data", schema)
+	})
 
 	// Missing prerequisites still fail with instructions for provisioning them.
 	_, err = adminConn.Exec(ctx, `drop collation public.nocase`)
