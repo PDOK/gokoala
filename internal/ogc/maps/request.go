@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/PDOK/gokoala/config"
-	"github.com/PDOK/gokoala/internal/engine/util"
 	"github.com/PDOK/gokoala/internal/ogc/features/domain"
 	"github.com/PDOK/gokoala/internal/ogc/features/proj"
 	"github.com/twpayne/go-geom"
@@ -200,7 +199,7 @@ func transformCenter(center geom.Coord, inputSRID domain.SRID, outputSRS string)
 	if inputOrder == domain.AxisOrderYX {
 		point[0], point[1] = point[1], point[0]
 	}
-	point, err = util.TransformPoint(point, inputSRS, outputSRS)
+	point, err = TransformPoint(point, inputSRS, outputSRS)
 	if err != nil {
 		return nil, fmt.Errorf("transform center: %w", err)
 	}
@@ -322,7 +321,7 @@ func transformBoundingBox(bbox [4]float64, inputSRID, outputSRID domain.SRID) ([
 	if inputAxisOrder == domain.AxisOrderYX {
 		bbox = [4]float64{bbox[1], bbox[0], bbox[3], bbox[2]}
 	}
-	transformed, err := util.TransformBoundingBox(
+	transformed, err := TransformBoundingBox(
 		geom.NewBounds(geom.XY).Set(bbox[:]...), inputSRS, outputSRS,
 	)
 	if err != nil {
