@@ -6,7 +6,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/PDOK/gokoala/internal/engine/util"
 	"github.com/twpayne/go-geom"
 	proj "github.com/twpayne/go-proj/v11"
 )
@@ -124,7 +123,7 @@ func physicalBboxDimensions(bbox *geom.Bounds, srs string) (float64, float64, er
 // setupCRS84DistanceCalculation creates a transformation to CRS84 and a CRS84 object
 // used to measure ground distances on the WGS84 ellipsoid.
 func setupCRS84DistanceCalculation(srs string) (*proj.PJ, *proj.PJ, error) {
-	crs84Transform, err := util.NewTransformation(srs, "OGC:CRS84")
+	crs84Transform, err := NewTransformation(srs, "OGC:CRS84")
 	if err != nil {
 		return nil, nil, err
 	}
