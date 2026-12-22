@@ -13,81 +13,57 @@ import (
 )
 
 func (m *Maps) Maps() http.HandlerFunc {
-	return m.mapHandler(CollectionMap)
+	return func(w http.ResponseWriter, r *http.Request) {
+		collectionID := chi.URLParam(r, "collectionId")
+		collection, ok := m.configuredCollections[collectionID]
+		if !ok {
+			handleCollectionNotFound(w, collectionID)
+			return
+		}
+		m.handleMap(w, r, CollectionMap, collection.ID, collection)
+	}
 }
 
 func (m *Maps) DatasetMaps() http.HandlerFunc {
-	return m.mapHandler(DatasetMap)
+	return func(w http.ResponseWriter, r *http.Request) {
+		m.handleMap(w, r, DatasetMap, "", m.engine.Config.OgcAPI.Maps.Dataset)
+	}
 }
 
-func (m *Maps) mapHandler(mapType MapType) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var collection config.MapsCollection
-		var supportedSrs []config.MapsSupportedSrs
-		var style *config.MapStyle
-		styleID := chi.URLParam(r, "styleId")
-
-		switch mapType {
-		case DatasetMap:
-			dataset := m.engine.Config.OgcAPI.Maps.Dataset
-			supportedSrs = dataset.SupportedSrs
-			style = dataset.GetStyle(styleID)
-		case CollectionMap:
-			collectionID := chi.URLParam(r, "collectionId")
-			var ok bool
-			collection, ok = m.configuredCollections[collectionID]
-			if !ok {
-				handleCollectionNotFound(w, collectionID)
-				return
-			}
-			supportedSrs = collection.SupportedSrs
-			style = collection.GetStyle(styleID)
-		default:
-			log.Printf("invalid map type %q", mapType)
-			engine.RenderProblem(engine.ProblemServerError, w)
-			return
-		}
-		if styleID != "" && style == nil {
-			handleStyleNotFound(w, styleID)
-			return
-		}
-
-		url := mapsURL{
-			baseURL: *m.engine.Config.BaseURL.URL,
-			params:  r.URL.Query(),
-		}
-
-		supportedCrs, err := getSupportedCrs(supportedSrs)
-		if err != nil {
-			log.Printf("invalid supported map CRSs: %v", err)
-			engine.RenderProblem(engine.ProblemServerError, w)
-			return
-		}
-
-		request, err := url.parse(supportedCrs)
-		if err != nil {
-			engine.RenderProblem(engine.ProblemBadRequest, w, err.Error())
-			return
-		}
-
-		request.mapType = mapType
-		if mapType == CollectionMap {
-			request.collection = collection.ID
-		}
-		request.style = styleID
-
-		if err := m.validateAndResolveMapRequest(&request); err != nil {
-			switch {
-			case errors.Is(err, ErrMapTooLarge):
-				engine.RenderProblem(engine.ProblemRequestEntityTooLarge, w, err.Error())
-			default:
-				engine.RenderProblem(engine.ProblemBadRequest, w, err.Error())
-			}
-			return
-		}
-
-		m.serveMap(w, r, collection, request)
+func (m *Maps) handleMap(w http.ResponseWriter, r *http.Request, mapType MapType, collectionID string, source config.MapSource) {
+	styleID := chi.URLParam(r, "styleId")
+	if styleID != "" && source.GetStyle(styleID) == nil {
+		handleStyleNotFound(w, styleID)
+		return
 	}
+
+	supportedCrs, err := getSupportedCrs(source)
+	if err != nil {
+		log.Printf("invalid supported map CRSs: %v", err)
+		engine.RenderProblem(engine.ProblemServerError, w)
+		return
+	}
+
+	url := mapsURL{baseURL: *m.engine.Config.BaseURL.URL, params: r.URL.Query()}
+	request, err := url.parse(supportedCrs)
+	if err != nil {
+		engine.RenderProblem(engine.ProblemBadRequest, w, err.Error())
+		return
+	}
+	request.mapType = mapType
+	request.collection = collectionID
+	request.style = styleID
+
+	if err = m.validateAndResolveMapRequest(&request); err != nil {
+		problem := engine.ProblemBadRequest
+		if errors.Is(err, ErrMapTooLarge) {
+			problem = engine.ProblemRequestEntityTooLarge
+		}
+		engine.RenderProblem(problem, w, err.Error())
+		return
+	}
+
+	m.serveMap(w, r, source, request)
 }
 
 func (m *Maps) validateAndResolveMapRequest(request *MapRequest) error {
@@ -103,11 +79,11 @@ func (m *Maps) validateAndResolveMapRequest(request *MapRequest) error {
 	return request.validateResolved(m.engine.Config.OgcAPI.Maps.Limits)
 }
 
-func (m *Maps) serveMap(w http.ResponseWriter, r *http.Request, collection config.MapsCollection, request MapRequest) {
+func (m *Maps) serveMap(w http.ResponseWriter, r *http.Request, source config.MapSource, request MapRequest) {
 	format := m.engine.CN.NegotiateFormatWithDefault(r, engine.FormatPNG)
 	switch format {
 	case engine.FormatHTML:
-		m.html.maps(w, r, format, collection, request)
+		m.html.maps(w, r, format, source, request)
 	case engine.FormatJPEG, engine.FormatPNG:
 		request.format = format
 		m.image.renderMapsImage(w, r, request)
@@ -143,9 +119,9 @@ func getDefaultCrs(defaultMap config.DefaultMap) (domain.ContentCrs, error) {
 	return srid.ToContentCrs(), nil
 }
 
-func getSupportedCrs(configuredSrs []config.MapsSupportedSrs) ([]domain.ContentCrs, error) {
+func getSupportedCrs(source config.MapSource) ([]domain.ContentCrs, error) {
 	supported := []domain.ContentCrs{domain.ContentCrs(domain.WGS84CrsURI)}
-	for _, configured := range configuredSrs {
+	for _, configured := range source.GetSupportedSrs() {
 		srid, err := domain.EpsgToSrid(configured.Srs)
 		if err != nil {
 			return nil, fmt.Errorf("invalid supported CRS %q: %w", configured.Srs, err)

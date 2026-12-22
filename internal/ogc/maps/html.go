@@ -3,15 +3,13 @@ package maps
 import (
 	"log"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/PDOK/gokoala/config"
 	"github.com/PDOK/gokoala/internal/engine"
+	"github.com/PDOK/gokoala/internal/engine/util"
 	"github.com/PDOK/gokoala/internal/ogc/features"
 	"github.com/PDOK/gokoala/internal/ogc/features/domain"
 	"github.com/PDOK/gokoala/internal/ogc/features/proj"
-	"github.com/twpayne/go-geom"
 )
 
 const (
@@ -77,32 +75,31 @@ func newHTMLMaps(e *engine.Engine) *htmlMaps {
 	}
 }
 
-func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, collection config.MapsCollection,
-	request MapRequest) {
-
-	var breadcrumbs []engine.Breadcrumb
-	var pageContent *mapsPage
-	if request.mapType == DatasetMap {
-		breadcrumbs = []engine.Breadcrumb{{Name: "Maps", Path: "map"}}
-		pageContent = &mapsPage{
-			Dataset: true,
-			StyleID: request.style,
-			Title:   hm.engine.Config.Title,
-			CRS:     string(request.resolved.crs),
-			Bbox:    hm.getBbox(collection, request.resolved.bbox),
-		}
-	} else {
-		style := collection.GetStyle(request.style)
-		breadcrumbs, pageContent = hm.toViewerPage(collection, style, request.resolved.crs, request.resolved.bbox)
+func (hm *htmlMaps) maps(w http.ResponseWriter, r *http.Request, format string, source config.MapSource, request MapRequest) {
+	pageContent := &mapsPage{
+		StyleID:      request.style,
+		CRS:          string(request.resolved.crs),
+		Bbox:         util.BboxToString(request.resolved.bbox),
+		Transparent:  request.transparent,
+		MMPerPixel:   request.resolved.mmPerPixel,
+		Styles:       hm.styleOptions(source.GetStyles()),
+		SupportedSrs: source.GetSupportedSrs(),
+		ProjJSON:     hm.projJSON,
 	}
-	pageContent.SupportedSrs = hm.supportedSrs(request.mapType, collection)
-	pageContent.ProjJSON = hm.projJSON
-	pageContent.Transparent = request.transparent
-	pageContent.Styles = hm.styleOptions(request.mapType, collection)
-	pageContent.MMPerPixel = request.resolved.mmPerPixel
 	if limits, err := hm.engine.Config.OgcAPI.Maps.Limits.ParameterLimits(); err == nil {
 		pageContent.MinMMPerPixel = limits.MinMMPerPixel
 		pageContent.MaxMMPerPixel = limits.MaxMMPerPixel
+	}
+
+	var breadcrumbs []engine.Breadcrumb
+	if collection, ok := source.(config.MapsCollection); ok {
+		pageContent.CollectionID = collection.GetID()
+		pageContent.Title = getCollectionTitle(collection.GetID(), collection.GetMetadata())
+		breadcrumbs = getCollectionBreadcrumbs(collection.GetID(), pageContent.Title)
+	} else {
+		pageContent.Dataset = true
+		pageContent.Title = hm.engine.Config.Title
+		breadcrumbs = []engine.Breadcrumb{{Name: "Maps", Path: "map"}}
 	}
 
 	hm.engine.RenderAndServe(w, r,
@@ -140,22 +137,8 @@ func getProjJSONBySRID(maps *config.OgcAPIMaps) map[int]string {
 	return result
 }
 
-func (hm *htmlMaps) supportedSrs(mapType MapType, collection config.MapsCollection) []config.MapsSupportedSrs {
-	if mapType == DatasetMap {
-		return hm.engine.Config.OgcAPI.Maps.Dataset.SupportedSrs
-	}
-
-	return collection.SupportedSrs
-}
-
 // styleOptions returns the styles a user can switch between, nothing when there's no real choice.
-func (hm *htmlMaps) styleOptions(mapType MapType, collection config.MapsCollection) []styleOption {
-	var styles []config.MapStyle
-	if mapType == DatasetMap {
-		styles = hm.engine.Config.OgcAPI.Maps.Dataset.GetStyles()
-	} else {
-		styles = collection.GetStyles()
-	}
+func (hm *htmlMaps) styleOptions(styles []config.MapStyle) []styleOption {
 	if len(styles) < 2 {
 		return nil
 	}
@@ -170,48 +153,20 @@ func (hm *htmlMaps) styleOptions(mapType MapType, collection config.MapsCollecti
 	return options
 }
 
-func (hm *htmlMaps) toViewerPage(collection config.MapsCollection, style *config.MapStyle,
-	crs domain.ContentCrs, bbox *geom.Bounds) ([]engine.Breadcrumb, *mapsPage) {
-	title := getCollectionTitle(collection.GetID(), collection.GetMetadata())
+func getCollectionBreadcrumbs(collectionID string, title string) []engine.Breadcrumb {
 	breadcrumbs := collectionsBreadcrumb
 	breadcrumbs = append(breadcrumbs, []engine.Breadcrumb{
 		{
 			Name: title,
-			Path: collectionsCrumb + collection.GetID(),
+			Path: collectionsCrumb + collectionID,
 		},
 		{
 			Name: "Maps",
-			Path: collectionsCrumb + collection.GetID() + "/map",
+			Path: collectionsCrumb + collectionID + "/map",
 		},
 	}...)
 
-	page := &mapsPage{
-		CollectionID: collection.GetID(),
-		Title:        title,
-		CRS:          string(crs),
-		Bbox:         hm.getBbox(collection, bbox),
-	}
-	if style != nil {
-		page.StyleID = style.ID
-	}
-
-	return breadcrumbs, page
-}
-
-func (hm *htmlMaps) getBbox(collection config.MapsCollection, bbox *geom.Bounds) string {
-	if bbox != nil {
-		return strings.Join([]string{
-			strconv.FormatFloat(bbox.Min(0), 'f', -1, 64),
-			strconv.FormatFloat(bbox.Min(1), 'f', -1, 64),
-			strconv.FormatFloat(bbox.Max(0), 'f', -1, 64),
-			strconv.FormatFloat(bbox.Max(1), 'f', -1, 64),
-		}, ",")
-	}
-	if len(collection.Bbox) == 4 {
-		return strings.Join(collection.Bbox, ",")
-	}
-
-	return strings.Join(hm.engine.Config.OgcAPI.Maps.DefaultMap.Bbox, ",")
+	return breadcrumbs
 }
 
 func getCollectionTitle(collectionID string, metadata *config.GeoSpatialCollectionMetadata) string {

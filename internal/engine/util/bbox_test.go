@@ -143,3 +143,8 @@ func TestPadBbox(t *testing.T) {
 		})
 	}
 }
+
+func TestBboxToString(t *testing.T) {
+	bbox := geom.NewBounds(geom.XY).Set(5.5, 52, 6.25, 53.125)
+	assert.Equal(t, "5.5,52,6.25,53.125", BboxToString(bbox))
+}

@@ -71,6 +71,18 @@ type MapsLimits struct {
 	MaxMMPerPixel string `yaml:"maxMmPerPixel,omitempty" json:"maxMmPerPixel,omitempty" default:"1.12"`
 }
 
+// +kubebuilder:object:generate:false
+type MapSource interface {
+	// GetStyle Style by ID, or nil when not present
+	GetStyle(styleID string) *MapStyle
+
+	// GetStyles Styles shared by all layers
+	GetStyles() []MapStyle
+
+	// GetSupportedSrs Coordinate reference systems the map can be rendered in
+	GetSupportedSrs() []MapsSupportedSrs
+}
+
 // +kubebuilder:object:generate=true
 type MapsDataset struct {
 	// Geographic extent of the dataset. CRS84 is used when srs is omitted.
@@ -83,6 +95,18 @@ type MapsDataset struct {
 	// List of supported CRS for the dataset.
 	// +kubebuilder:validation:MinItems=1
 	SupportedSrs []MapsSupportedSrs `yaml:"supportedSrs" json:"supportedSrs" validate:"required,min=1,dive"`
+}
+
+func (d *MapsDataset) GetStyle(styleID string) *MapStyle {
+	return getMapStyle(d.Layers, styleID)
+}
+
+func (d *MapsDataset) GetStyles() []MapStyle {
+	return getMapStyles(d.Layers)
+}
+
+func (d *MapsDataset) GetSupportedSrs() []MapsSupportedSrs {
+	return d.SupportedSrs
 }
 
 type MapsCollections []MapsCollection
@@ -267,8 +291,12 @@ func (cm MapsCollection) GetStyle(styleID string) *MapStyle {
 	return getMapStyle(cm.Layers, styleID)
 }
 
-func (d *MapsDataset) GetStyle(styleID string) *MapStyle {
-	return getMapStyle(d.Layers, styleID)
+func (cm MapsCollection) GetStyles() []MapStyle {
+	return getMapStyles(cm.Layers)
+}
+
+func (cm MapsCollection) GetSupportedSrs() []MapsSupportedSrs {
+	return cm.SupportedSrs
 }
 
 func getMapStyle(layers []MapLayer, styleID string) *MapStyle {
@@ -281,14 +309,6 @@ func getMapStyle(layers []MapLayer, styleID string) *MapStyle {
 	}
 
 	return nil
-}
-
-func (cm MapsCollection) GetStyles() []MapStyle {
-	return getMapStyles(cm.Layers)
-}
-
-func (d *MapsDataset) GetStyles() []MapStyle {
-	return getMapStyles(d.Layers)
 }
 
 func getMapStyles(layers []MapLayer) []MapStyle {
