@@ -12,7 +12,13 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (m *Maps) Maps() http.HandlerFunc {
+func (m *Maps) DatasetMaps() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		m.handleMap(w, r, DatasetMap, "", m.engine.Config.OgcAPI.Maps.Dataset)
+	}
+}
+
+func (m *Maps) CollectionMaps() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		collectionID := chi.URLParam(r, "collectionId")
 		collection, ok := m.configuredCollections[collectionID]
@@ -21,12 +27,6 @@ func (m *Maps) Maps() http.HandlerFunc {
 			return
 		}
 		m.handleMap(w, r, CollectionMap, collection.ID, collection)
-	}
-}
-
-func (m *Maps) DatasetMaps() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		m.handleMap(w, r, DatasetMap, "", m.engine.Config.OgcAPI.Maps.Dataset)
 	}
 }
 
