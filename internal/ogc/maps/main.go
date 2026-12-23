@@ -35,9 +35,9 @@ func NewMaps(e *engine.Engine) *Maps {
 	}
 
 	if len(e.Config.OgcAPI.Maps.Collections) > 0 {
-		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/map", m.Maps())
+		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/map", m.CollectionMaps())
 		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles", m.Styles())
-		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/map", m.Maps())
+		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/map", m.CollectionMaps())
 		e.Router.Get(geospatial.CollectionsPath+"/{collectionId}/styles/{styleId}/legend", m.Legend())
 		renderStyles(e, m.configuredCollections)
 	}

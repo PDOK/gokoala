@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/PDOK/gokoala/config"
 	"github.com/PDOK/gokoala/internal/ogc/features/domain"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -139,7 +140,7 @@ var paramCases = []paramCase{
 }
 
 func TestMapParamsParse(t *testing.T) {
-	supportedCrs, err := getSupportedCrs(testSupportedSrs)
+	supportedCrs, err := getSupportedCrs(&config.MapsDataset{SupportedSrs: testSupportedSrs})
 	require.NoError(t, err)
 	seen := make(map[string]struct{}, len(paramCases))
 

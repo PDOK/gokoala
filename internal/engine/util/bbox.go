@@ -2,6 +2,8 @@ package util
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/twpayne/go-geom"
 )
@@ -36,4 +38,14 @@ func PadBbox(bbox *geom.Bounds) *geom.Bounds {
 		return geom.NewBounds(geom.XY).Set(bbox.Min(0), bbox.Min(1), bbox.Max(0), bbox.Max(1)+1)
 	}
 	return bbox
+}
+
+// BboxToString formats the bbox as "minx,miny,maxx,maxy".
+func BboxToString(bbox *geom.Bounds) string {
+	return strings.Join([]string{
+		strconv.FormatFloat(bbox.Min(0), 'f', -1, 64),
+		strconv.FormatFloat(bbox.Min(1), 'f', -1, 64),
+		strconv.FormatFloat(bbox.Max(0), 'f', -1, 64),
+		strconv.FormatFloat(bbox.Max(1), 'f', -1, 64),
+	}, ",")
 }
